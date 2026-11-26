@@ -1,0 +1,8 @@
+node_modules/
+__pycache__/
+.venv/
+.env
+raw_avatars/
+dist/
+*.pyc
+.DS_Store
