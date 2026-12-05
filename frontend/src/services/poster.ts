@@ -65,7 +65,6 @@ function wrapChineseText(ctx: CanvasRenderingContext2D, text: string, maxWidth: 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const img = new Image()
-    img.crossOrigin = 'anonymous'
     img.onload = () => resolve(img)
     img.onerror = () => resolve(null)
     img.src = src
@@ -122,15 +121,15 @@ export async function generatePosterBlob(params: PosterParams): Promise<Blob> {
 
   // Avatar
   const code4 = params.type.slice(0, 4).toLowerCase()
-  const avatarSrc = `${import.meta.env.BASE_URL}avatars/${code4}.png`
+  const avatarSrc = `./avatars/${code4}.svg`
   const avatarImg = await loadImage(avatarSrc)
-  const avatarY = 160
+  const avatarY = 155
   if (avatarImg) {
-    ctx.drawImage(avatarImg, (W - 210) / 2, avatarY, 210, 210)
+    ctx.drawImage(avatarImg, (W - 220) / 2, avatarY, 220, 220)
   } else {
     ctx.fillStyle = rgba(campRgb, 0.5)
     ctx.beginPath()
-    ctx.arc(W / 2, avatarY + 105, 95, 0, Math.PI * 2)
+    ctx.arc(W / 2, avatarY + 110, 95, 0, Math.PI * 2)
     ctx.fill()
   }
 

@@ -355,15 +355,21 @@ export default function ResultPage() {
           <div className="flex flex-col md:flex-row items-center gap-8">
             <div className="relative shrink-0">
               <div
-                className="w-44 h-44 md:w-52 md:h-52 rounded-full flex items-center justify-center p-2"
+                className="w-48 h-48 md:w-56 md:h-56 rounded-3xl flex items-center justify-center p-3 relative overflow-hidden border border-white/10 bg-white/[0.03] shadow-2xl"
                 style={{
-                  background: `radial-gradient(circle, ${campColor}35 0%, transparent 70%)`,
+                  boxShadow: `0 20px 50px -12px ${campColor}45`,
                 }}
               >
+                <div
+                  className="absolute inset-0 opacity-60 pointer-events-none"
+                  style={{
+                    background: `radial-gradient(circle at 50% 55%, ${campColor}40 0%, transparent 72%)`,
+                  }}
+                />
                 <img
-                  src={`${import.meta.env.BASE_URL}avatars/${personality.code.toLowerCase()}.png`}
+                  src={`./avatars/${personality.code.toLowerCase()}.svg`}
                   alt={personality.code}
-                  className="w-full h-full object-contain drop-shadow-2xl"
+                  className="relative z-10 w-full h-full object-contain drop-shadow-[0_12px_20px_rgba(0,0,0,0.45)] transition-transform duration-300 hover:scale-105"
                 />
               </div>
             </div>
