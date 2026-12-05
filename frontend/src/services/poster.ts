@@ -1,4 +1,10 @@
-import type { ScoresPayload } from './ai'
+export interface ScoresPayload {
+  EI: number
+  SN: number
+  TF: number
+  JP: number
+  AT: number
+}
 
 interface PosterParams {
   type: string

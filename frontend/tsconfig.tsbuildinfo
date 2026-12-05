@@ -1,1 +1,1 @@
-{"root":["./src/app.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/components/aisettingsmodal.tsx","./src/pages/homepage.tsx","./src/pages/resultpage.tsx","./src/pages/testpage.tsx","./src/services/ai.ts","./src/services/aiconfig.ts","./src/services/poster.ts"],"version":"5.8.3"}
+{"root":["./src/app.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/data/mbtireports.ts","./src/pages/homepage.tsx","./src/pages/resultpage.tsx","./src/pages/testpage.tsx","./src/services/poster.ts"],"version":"5.8.3"}

@@ -1,25 +1,24 @@
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
+import { useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import ReactECharts from 'echarts-for-react'
 import {
   Sparkles,
   Download,
-  Send,
   RotateCcw,
   Home,
   Brain,
-  MessageCircle,
   Loader2,
-  AlertCircle,
   Award,
   Activity,
-  Settings,
-  RefreshCw,
+  Briefcase,
+  Heart,
+  CheckCircle2,
+  AlertTriangle,
+  Sliders,
 } from 'lucide-react'
 import questions from '../data/questions.json'
 import personalities from '../data/personalities.json'
-import AISettingsModal from '../components/AISettingsModal'
-import { streamAIReport, streamAIChat, type ChatMessage } from '../services/ai'
+import { MBTI_REPORTS, buildDimensionAdjustmentText } from '../data/mbtiReports'
 import { generatePosterBlob } from '../services/poster'
 
 const STORAGE_KEY = 'mbti_answers'
@@ -66,76 +65,6 @@ const STACK_ROLES = [
   '劣势功能 · 盲区与突破口',
 ]
 
-const QUICK_QUESTIONS = [
-  '结合我的五维分数，我更适合考研深造还是直接工作？',
-  '在团队协作中，我最容易忽略哪些沟通盲区？',
-  '如何针对我的劣势认知功能进行日常自我提升？',
-]
-
-function renderMarkdownHtml(md: string): string {
-  const escapeHtml = (str: string) =>
-    str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-
-  const lines = md.split('\n')
-  const htmlLines: string[] = []
-  let inList = false
-
-  for (const rawLine of lines) {
-    let line = escapeHtml(rawLine)
-
-    line = line
-      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-      .replace(/\*(.+?)\*/g, '<em>$1</em>')
-      .replace(/`([^`]+)`/g, '<code>$1</code>')
-
-    if (/^###\s+(.+)/.test(line)) {
-      if (inList) {
-        htmlLines.push('</ul>')
-        inList = false
-      }
-      htmlLines.push(`<h3>${line.replace(/^###\s+/, '')}</h3>`)
-    } else if (/^##\s+(.+)/.test(line)) {
-      if (inList) {
-        htmlLines.push('</ul>')
-        inList = false
-      }
-      htmlLines.push(`<h2>${line.replace(/^##\s+/, '')}</h2>`)
-    } else if (/^#\s+(.+)/.test(line)) {
-      if (inList) {
-        htmlLines.push('</ul>')
-        inList = false
-      }
-      htmlLines.push(`<h1>${line.replace(/^#\s+/, '')}</h1>`)
-    } else if (/^>\s+(.+)/.test(line)) {
-      if (inList) {
-        htmlLines.push('</ul>')
-        inList = false
-      }
-      htmlLines.push(`<blockquote>${line.replace(/^>\s+/, '')}</blockquote>`)
-    } else if (/^[-*]\s+(.+)/.test(line) || /^\d+\.\s+(.+)/.test(line)) {
-      if (!inList) {
-        htmlLines.push('<ul>')
-        inList = true
-      }
-      const item = line.replace(/^[-*]\s+/, '').replace(/^\d+\.\s+/, '')
-      htmlLines.push(`<li>${item}</li>`)
-    } else if (line.trim() === '') {
-      if (inList) {
-        htmlLines.push('</ul>')
-        inList = false
-      }
-    } else {
-      if (inList) {
-        htmlLines.push('</ul>')
-        inList = false
-      }
-      htmlLines.push(`<p>${line}</p>`)
-    }
-  }
-  if (inList) htmlLines.push('</ul>')
-  return htmlLines.join('\n')
-}
-
 export default function ResultPage() {
   const navigate = useNavigate()
   const [answers] = useState<Record<number, number>>(() => {
@@ -146,20 +75,7 @@ export default function ResultPage() {
       return {}
     }
   })
-
-  const [aiReport, setAiReport] = useState('')
-  const [reportLoading, setReportLoading] = useState(false)
-  const [reportError, setReportError] = useState('')
-
-  const [chatHistory, setChatHistory] = useState<ChatMessage[]>([])
-  const [chatInput, setChatInput] = useState('')
-  const [chatLoading, setChatLoading] = useState(false)
   const [posterLoading, setPosterLoading] = useState(false)
-  const [settingsOpen, setSettingsOpen] = useState(false)
-
-  const reportFetchedRef = useRef(false)
-  const reportAbortRef = useRef<AbortController | null>(null)
-  const chatEndRef = useRef<HTMLDivElement>(null)
 
   const hasAnswers = Object.keys(answers).length > 0
 
@@ -201,7 +117,7 @@ export default function ResultPage() {
       (pctT >= 50 ? 'T' : 'F') +
       (pctJ >= 50 ? 'J' : 'P')
 
-    const subtype = pctA >= 50 ? 'A' : 'T'
+    const subtype: 'A' | 'T' = pctA >= 50 ? 'A' : 'T'
     const fullType = `${code4}-${subtype}`
 
     const personality: Personality =
@@ -267,6 +183,9 @@ export default function ResultPage() {
       Fe: clamp(pctF * 0.45 + pctE * 0.25 + (stackBonus.Fe ?? 0)),
     }
 
+    const report = MBTI_REPORTS[code4] || MBTI_REPORTS.INTJ
+    const dimensionNotes = buildDimensionAdjustmentText(backendScores, subtype)
+
     return {
       code4,
       subtype,
@@ -275,89 +194,13 @@ export default function ResultPage() {
       dimensions,
       backendScores,
       jungFunctions,
+      report,
+      dimensionNotes,
     }
   }, [answers])
 
-  const { fullType, personality, dimensions, backendScores, jungFunctions } = analysis
+  const { fullType, personality, dimensions, backendScores, jungFunctions, report, dimensionNotes } = analysis
   const campColor = personality.campColor
-
-  const generateReport = useCallback(async () => {
-    reportAbortRef.current?.abort()
-    const controller = new AbortController()
-    reportAbortRef.current = controller
-
-    setAiReport('')
-    setReportError('')
-    setReportLoading(true)
-
-    try {
-      await streamAIReport({
-        scores: backendScores,
-        type: fullType,
-        typeName: personality.name_cn,
-        onChunk: (text) => setAiReport((prev) => prev + text),
-        signal: controller.signal,
-      })
-    } catch (err) {
-      setReportError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setReportLoading(false)
-    }
-  }, [backendScores, fullType, personality.name_cn])
-
-  useEffect(() => {
-    if (!hasAnswers || reportFetchedRef.current) return
-    reportFetchedRef.current = true
-    generateReport()
-    return () => {
-      reportAbortRef.current?.abort()
-    }
-  }, [hasAnswers, generateReport])
-
-  useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [chatHistory])
-
-  const handleSendChat = async (questionText?: string) => {
-    const msg = (questionText ?? chatInput).trim()
-    if (!msg || chatLoading) return
-
-    const prevHistory = [...chatHistory]
-    setChatHistory([...prevHistory, { role: 'user', content: msg }, { role: 'assistant', content: '' }])
-    if (!questionText) setChatInput('')
-    setChatLoading(true)
-
-    try {
-      await streamAIChat({
-        message: msg,
-        scores: backendScores,
-        type: fullType,
-        history: prevHistory,
-        onChunk: (text) => {
-          setChatHistory((curr) => {
-            const updated = [...curr]
-            updated[updated.length - 1] = {
-              role: 'assistant',
-              content: updated[updated.length - 1].content + text,
-            }
-            return updated
-          })
-        },
-      })
-    } catch (err) {
-      const errText = err instanceof Error ? err.message : String(err)
-      setChatHistory((curr) => {
-        const updated = [...curr]
-        updated[updated.length - 1] = {
-          role: 'assistant',
-          content: errText,
-        }
-        return updated
-      })
-    } finally {
-      setChatLoading(false)
-    }
-  }
 
   const handleDownloadPoster = async () => {
     setPosterLoading(true)
@@ -480,13 +323,6 @@ export default function ResultPage() {
 
           <div className="flex flex-wrap items-center gap-3">
             <button
-              onClick={() => setSettingsOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 glass text-sm text-gray-300 hover:text-white transition-colors"
-            >
-              <Settings className="w-4 h-4" style={{ color: campColor }} />
-              AI 接口设置
-            </button>
-            <button
               onClick={() => {
                 localStorage.removeItem(STORAGE_KEY)
                 navigate('/test')
@@ -541,12 +377,14 @@ export default function ResultPage() {
                 <span>{analysis.subtype === 'A' ? '坚决型 (-A)' : '动荡型 (-T)'}</span>
               </div>
 
-              <div className="flex flex-col md:flex-row md:items-baseline gap-2 md:gap-4 mb-4">
+              <div className="flex flex-col md:flex-row md:items-baseline gap-2 md:gap-4 mb-2">
                 <h1 className="text-4xl md:text-5xl font-extrabold tracking-wider" style={{ color: campColor }}>
                   {fullType}
                 </h1>
                 <span className="text-2xl md:text-3xl font-bold text-white">{personality.name_cn}</span>
               </div>
+
+              <p className="text-sm md:text-base font-medium text-gray-300 mb-4">{report.tagline}</p>
 
               <div className="flex flex-wrap justify-center md:justify-start gap-2 mb-5">
                 {personality.traits.map((trait) => (
@@ -679,161 +517,132 @@ export default function ResultPage() {
           </div>
         </div>
 
-        {/* AI Deep Analysis */}
-        <div className="glass p-6 md:p-8">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-5 h-5" style={{ color: campColor }} />
-              <h2 className="text-xl font-bold">AI 深度性格诊断报告</h2>
+        {/* Deep Personality Report (100% Local & Instant) */}
+        <div className="glass p-6 md:p-8 space-y-8">
+          <div className="flex items-center gap-2 border-b border-white/10 pb-4">
+            <Sparkles className="w-5 h-5" style={{ color: campColor }} />
+            <h2 className="text-xl font-bold">深度性格解析报告</h2>
+          </div>
+
+          {/* Overview */}
+          <div>
+            <h3 className="text-base font-bold text-white mb-3">性格底色与思维模式</h3>
+            <p className="text-sm md:text-base text-gray-300 leading-relaxed">{report.overview}</p>
+          </div>
+
+          {/* Dynamic Dimension Adjustments */}
+          <div className="p-5 rounded-2xl bg-white/5 border border-white/10 space-y-3">
+            <div className="flex items-center gap-2 text-sm font-bold text-white">
+              <Sliders className="w-4 h-4" style={{ color: campColor }} />
+              <span>维度能量倾向个性化解读</span>
             </div>
-            <div className="flex items-center gap-3">
-              {reportLoading && (
-                <span className="inline-flex items-center gap-1.5 text-xs text-gray-400">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  正在实时生成分析...
-                </span>
-              )}
-              {!reportLoading && (
-                <button
-                  onClick={generateReport}
-                  className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-gray-300 transition-colors"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  重新生成
-                </button>
-              )}
+            <div className="space-y-2.5">
+              {dimensionNotes.map((note, idx) => (
+                <p key={idx} className="text-xs md:text-sm text-gray-300 leading-relaxed">
+                  {note}
+                </p>
+              ))}
             </div>
           </div>
 
-          {reportError && (
-            <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-sm mb-4 space-y-3">
-              <div className="flex items-start gap-3">
-                <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
-                <div className="leading-relaxed">{reportError}</div>
+          {/* Strengths & Blindspots */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="p-5 rounded-2xl bg-emerald-500/5 border border-emerald-500/20">
+              <div className="flex items-center gap-2 text-base font-bold text-emerald-300 mb-4">
+                <CheckCircle2 className="w-5 h-5" />
+                <span>核心优势</span>
               </div>
-              <div className="flex gap-2 pl-8">
-                <button
-                  onClick={() => setSettingsOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 transition-colors"
-                >
-                  <Settings className="w-3.5 h-3.5" />
-                  打开 AI 接口设置
-                </button>
-                <button
-                  onClick={generateReport}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white/10 hover:bg-white/15 text-white transition-colors"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  重试
-                </button>
-              </div>
+              <ul className="space-y-2.5 text-sm text-gray-300">
+                {report.strengths.map((item, idx) => (
+                  <li key={idx} className="flex items-start gap-2 leading-relaxed">
+                    <span className="text-emerald-400 mt-1">•</span>
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
-          )}
 
-          {aiReport ? (
-            <div
-              className={`markdown-body text-gray-200 text-sm md:text-base ${reportLoading ? 'cursor-blink' : ''}`}
-              dangerouslySetInnerHTML={{ __html: renderMarkdownHtml(aiReport) }}
-            />
-          ) : (
-            !reportError && (
-              <div className="flex items-center justify-center py-12 text-gray-400 gap-2 text-sm">
-                <Loader2 className="w-5 h-5 animate-spin" />
-                正在连接大模型生成深度诊断...
+            <div className="p-5 rounded-2xl bg-amber-500/5 border border-amber-500/20">
+              <div className="flex items-center gap-2 text-base font-bold text-amber-300 mb-4">
+                <AlertTriangle className="w-5 h-5" />
+                <span>潜在盲点与成长建议</span>
               </div>
-            )
-          )}
+              <ul className="space-y-2.5 text-sm text-gray-300">
+                {report.blindspots.map((item, idx) => (
+                  <li key={idx} className="flex items-start gap-2 leading-relaxed">
+                    <span className="text-amber-400 mt-1">•</span>
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          {/* Career & Relationships */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="p-5 rounded-2xl bg-white/5 border border-white/10 space-y-3">
+              <div className="flex items-center gap-2 text-base font-bold text-white">
+                <Briefcase className="w-5 h-5" style={{ color: campColor }} />
+                <span>职场与学业适配方向</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {report.career.fields.map((f) => (
+                  <span
+                    key={f}
+                    className="text-xs px-2.5 py-1 rounded-full bg-white/8 text-gray-200 border border-white/10"
+                  >
+                    {f}
+                  </span>
+                ))}
+              </div>
+              <p className="text-xs md:text-sm text-gray-300 leading-relaxed">
+                <strong className="text-white">团队角色：</strong>
+                {report.career.teamRole}
+              </p>
+              <p className="text-xs md:text-sm text-gray-300 leading-relaxed">
+                <strong className="text-white">发展建议：</strong>
+                {report.career.growthPath}
+              </p>
+            </div>
+
+            <div className="p-5 rounded-2xl bg-white/5 border border-white/10 space-y-3">
+              <div className="flex items-center gap-2 text-base font-bold text-white">
+                <Heart className="w-5 h-5" style={{ color: campColor }} />
+                <span>人际与情感相处模式</span>
+              </div>
+              <p className="text-xs md:text-sm text-gray-300 leading-relaxed">
+                <strong className="text-white">社交舒适区：</strong>
+                {report.relationships.socialZone}
+              </p>
+              <p className="text-xs md:text-sm text-gray-300 leading-relaxed">
+                <strong className="text-white">理想搭档 / 伴侣：</strong>
+                {report.relationships.idealPartner}
+              </p>
+            </div>
+          </div>
         </div>
 
-        {/* AI Personality Coach Chat */}
-        <div className="glass p-6 md:p-8">
-          <div className="flex items-center gap-2 mb-4">
-            <MessageCircle className="w-5 h-5" style={{ color: campColor }} />
-            <h2 className="text-xl font-bold">向 AI 性格教练追问</h2>
-          </div>
-          <p className="text-xs text-gray-400 mb-4">
-            教练已获取你的 {fullType} 类型及五维精确得分，可结合学业、求职或人际场景连续追问
-          </p>
-
-          <div className="flex flex-wrap gap-2 mb-5">
-            {QUICK_QUESTIONS.map((q) => (
-              <button
-                key={q}
-                onClick={() => handleSendChat(q)}
-                disabled={chatLoading}
-                className="text-xs px-3 py-1.5 rounded-full bg-white/5 hover:bg-white/12 border border-white/10 text-gray-300 transition-colors disabled:opacity-50"
-              >
-                {q}
-              </button>
-            ))}
-          </div>
-
-          {chatHistory.length > 0 && (
-            <div className="space-y-4 mb-5 max-h-96 overflow-y-auto pr-2">
-              {chatHistory.map((m, idx) => (
-                <div
-                  key={idx}
-                  className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
-                >
-                  <div
-                    className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
-                      m.role === 'user'
-                        ? 'text-white'
-                        : 'bg-white/8 border border-white/10 text-gray-200 markdown-body'
-                    }`}
-                    style={m.role === 'user' ? { backgroundColor: `${campColor}cc` } : undefined}
-                  >
-                    {m.role === 'user' ? (
-                      m.content
-                    ) : m.content ? (
-                      <div dangerouslySetInnerHTML={{ __html: renderMarkdownHtml(m.content) }} />
-                    ) : (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    )}
-                  </div>
-                </div>
-              ))}
-              <div ref={chatEndRef} />
-            </div>
-          )}
-
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              handleSendChat()
+        {/* Bottom Actions */}
+        <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
+          <button
+            onClick={() => {
+              localStorage.removeItem(STORAGE_KEY)
+              navigate('/test')
             }}
-            className="flex gap-3"
+            className="inline-flex items-center gap-2 px-6 py-3 glass text-sm font-medium text-gray-200 hover:text-white hover:bg-white/10 transition-colors"
           >
-            <input
-              type="text"
-              value={chatInput}
-              onChange={(e) => setChatInput(e.target.value)}
-              placeholder="输入你的问题，例如：结合我的分数，我适合什么岗位？"
-              className="flex-1 bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-white/40"
-            />
-            <button
-              type="submit"
-              disabled={chatLoading || !chatInput.trim()}
-              className="px-5 py-3 rounded-xl font-medium text-sm text-white inline-flex items-center gap-2 transition-all hover:opacity-90 disabled:opacity-40"
-              style={{ backgroundColor: campColor }}
-            >
-              {chatLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-              发送
-            </button>
-          </form>
+            <RotateCcw className="w-4 h-4" />
+            重新测试
+          </button>
+          <button
+            onClick={() => navigate('/')}
+            className="inline-flex items-center gap-2 px-6 py-3 glass text-sm font-medium text-gray-200 hover:text-white hover:bg-white/10 transition-colors"
+          >
+            <Home className="w-4 h-4" />
+            返回首页图鉴
+          </button>
         </div>
       </div>
-
-      <AISettingsModal
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        accentColor={campColor}
-        onSaved={() => {
-          if (!aiReport || reportError) {
-            generateReport()
-          }
-        }}
-      />
     </div>
   )
 }

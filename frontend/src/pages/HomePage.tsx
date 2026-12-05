@@ -1,7 +1,5 @@
-import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Brain, Sparkles, Users, Shield, Compass, ArrowRight, Zap, Settings } from 'lucide-react'
-import AISettingsModal from '../components/AISettingsModal'
+import { Brain, Sparkles, Users, Shield, Compass, ArrowRight, Zap } from 'lucide-react'
 
 const camps = [
   {
@@ -40,21 +38,9 @@ const camps = [
 
 export default function HomePage() {
   const navigate = useNavigate()
-  const [settingsOpen, setSettingsOpen] = useState(false)
 
   return (
     <div className="min-h-screen relative overflow-hidden">
-      {/* Top-right AI Settings button */}
-      <div className="relative z-20 max-w-5xl mx-auto px-4 pt-5 flex justify-end">
-        <button
-          onClick={() => setSettingsOpen(true)}
-          className="inline-flex items-center gap-2 px-4 py-2 glass text-xs md:text-sm text-gray-300 hover:text-white hover:bg-white/10 transition-colors"
-        >
-          <Settings className="w-4 h-4 text-indigo-400" />
-          AI 接口设置
-        </button>
-      </div>
-
       {/* Background */}
       <div className="fixed inset-0 bg-gradient-to-br from-gray-950 via-indigo-950/40 to-gray-950" />
       <div className="fixed inset-0">
@@ -137,8 +123,6 @@ export default function HomePage() {
           <p>本测评仅供自我探索参考，不构成心理诊断依据</p>
         </div>
       </div>
-
-      <AISettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   )
 }
