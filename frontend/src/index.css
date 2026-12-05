@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    @apply bg-gray-950 text-white antialiased;
+    font-family: 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
+  }
+}
+
+@layer utilities {
+  .glass {
+    @apply bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl;
+  }
+  .glass-strong {
+    @apply bg-white/10 backdrop-blur-2xl border border-white/15 rounded-2xl;
+  }
+}
+
+/* Smooth page transitions */
+.page-enter {
+  opacity: 0;
+  transform: translateY(12px);
+}
+.page-enter-active {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+
+/* Typing animation for AI */
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+.cursor-blink::after {
+  content: '▎';
+  animation: blink 1s infinite;
+  color: currentColor;
+}
+
+/* Markdown styles */
+.markdown-body h1 { @apply text-2xl font-bold mt-6 mb-3; }
+.markdown-body h2 { @apply text-xl font-bold mt-5 mb-2; }
+.markdown-body h3 { @apply text-lg font-semibold mt-4 mb-2; }
+.markdown-body p { @apply mb-3 leading-relaxed; }
+.markdown-body ul { @apply list-disc pl-6 mb-3 space-y-1; }
+.markdown-body ol { @apply list-decimal pl-6 mb-3 space-y-1; }
+.markdown-body li { @apply leading-relaxed; }
+.markdown-body strong { @apply font-bold; }
+.markdown-body em { @apply italic; }
+.markdown-body blockquote { @apply border-l-4 border-white/30 pl-4 italic opacity-80 my-3; }
+.markdown-body code { @apply bg-white/10 px-1.5 py-0.5 rounded text-sm; }
+.markdown-body pre { @apply bg-white/5 p-4 rounded-lg overflow-x-auto my-3; }

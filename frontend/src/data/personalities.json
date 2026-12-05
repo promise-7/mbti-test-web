@@ -1,0 +1,18 @@
+[
+  {"code":"INTJ","name_cn":"建筑师","camp":"analyst","campColor":"#88619A","traits":["独立","战略","果断","深思"],"quote":"在思想的殿堂里，独行者拥有最广阔的视野。","cognitiveStack":["Ni","Te","Fi","Se"]},
+  {"code":"INTP","name_cn":"逻辑学家","camp":"analyst","campColor":"#88619A","traits":["理性","好奇","创新","独立"],"quote":"真理不在喧嚣中诞生，而在安静的思考里显现。","cognitiveStack":["Ti","Ne","Si","Fe"]},
+  {"code":"ENTJ","name_cn":"指挥官","camp":"analyst","campColor":"#88619A","traits":["果敢","高效","远见","自信"],"quote":"领导力不是头衔赋予的，而是行动铸就的。","cognitiveStack":["Te","Ni","Se","Fi"]},
+  {"code":"ENTP","name_cn":"辩论家","camp":"analyst","campColor":"#88619A","traits":["机敏","创造","热情","挑战"],"quote":"每一个规则都是等待被重新定义的可能性。","cognitiveStack":["Ne","Ti","Fe","Si"]},
+  {"code":"INFJ","name_cn":"提倡者","camp":"diplomat","campColor":"#33A474","traits":["洞察","理想","共情","坚定"],"quote":"真正的改变始于理解他人内心深处的渴望。","cognitiveStack":["Ni","Fe","Ti","Se"]},
+  {"code":"INFP","name_cn":"调停者","camp":"diplomat","campColor":"#33A474","traits":["温暖","创意","忠诚","理想"],"quote":"在内心的花园里，最真实的梦想从不凋零。","cognitiveStack":["Fi","Ne","Si","Te"]},
+  {"code":"ENFJ","name_cn":"主人公","camp":"diplomat","campColor":"#33A474","traits":["感召","热忱","利他","远见"],"quote":"每一个灵魂都值得被看见和温柔以待。","cognitiveStack":["Fe","Ni","Se","Ti"]},
+  {"code":"ENFP","name_cn":"竞选者","camp":"diplomat","campColor":"#33A474","traits":["热情","创造","乐观","自由"],"quote":"生活的意义在于探索每一种精彩的可能性。","cognitiveStack":["Ne","Fi","Te","Si"]},
+  {"code":"ISTJ","name_cn":"物流师","camp":"sentinel","campColor":"#4298B4","traits":["可靠","务实","有序","尽责"],"quote":"千里之行始于足下，伟业成于坚持不懈。","cognitiveStack":["Si","Te","Fi","Ne"]},
+  {"code":"ISFJ","name_cn":"守卫者","camp":"sentinel","campColor":"#4298B4","traits":["忠诚","体贴","细致","稳重"],"quote":"最深沉的力量来自默默守护的温柔。","cognitiveStack":["Si","Fe","Ti","Ne"]},
+  {"code":"ESTJ","name_cn":"总经理","camp":"sentinel","campColor":"#4298B4","traits":["高效","果断","务实","负责"],"quote":"秩序是自由的基石，行动是梦想的翅膀。","cognitiveStack":["Te","Si","Ne","Fi"]},
+  {"code":"ESFJ","name_cn":"执政官","camp":"sentinel","campColor":"#4298B4","traits":["热心","合作","忠诚","关怀"],"quote":"最美的风景是人与人之间真挚的连接。","cognitiveStack":["Fe","Si","Ne","Ti"]},
+  {"code":"ISTP","name_cn":"鉴赏家","camp":"explorer","campColor":"#E4AE3A","traits":["灵活","理性","冷静","实干"],"quote":"在动手实践中，真相自会显露。","cognitiveStack":["Ti","Se","Ni","Fe"]},
+  {"code":"ISFP","name_cn":"探险家","camp":"explorer","campColor":"#E4AE3A","traits":["敏感","艺术","温和","自由"],"quote":"用心感受每一个当下，生命自有其色彩。","cognitiveStack":["Fi","Se","Ni","Te"]},
+  {"code":"ESTP","name_cn":"企业家","camp":"explorer","campColor":"#E4AE3A","traits":["大胆","务实","果断","活力"],"quote":"行动是击碎一切恐惧的最佳武器。","cognitiveStack":["Se","Ti","Fe","Ni"]},
+  {"code":"ESFP","name_cn":"表演者","camp":"explorer","campColor":"#E4AE3A","traits":["热情","乐观","慷慨","活泼"],"quote":"人生是一场盛大的舞台，尽情绽放吧。","cognitiveStack":["Se","Fi","Te","Ni"]}
+]
