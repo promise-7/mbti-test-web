@@ -8,9 +8,21 @@ export interface CompatibilitySubScores {
 }
 
 export interface CompatibilityAdvice {
+  tags: string[]
   forMe: string
   forTarget: string
   goldenQuote: string
+}
+
+export interface SubtypeGuide {
+  actionRhythm: string
+  socialTemp: string
+}
+
+export interface CompatibilityScenarios {
+  romance: string
+  friendship: string
+  work: string
 }
 
 export interface CompatibilityResult {
@@ -24,6 +36,8 @@ export interface CompatibilityResult {
   highlights: string[]
   frictions: string[]
   advice: CompatibilityAdvice
+  subtypeGuide: SubtypeGuide
+  scenarios: CompatibilityScenarios
   subtypeTip?: string
 }
 
@@ -249,11 +263,21 @@ function getFrictions(a: PersonalityLite, b: PersonalityLite): string[] {
 function getAdvice(a: PersonalityLite, b: PersonalityLite): CompatibilityAdvice {
   if (a.code === b.code) {
     return {
+      tags: ['明确分工', '互当闹钟', '引入外部视角'],
       forMe: `主动把“分工”说在前面，不要默认 ${b.code} 会永远和你一样状态在线，遇到共同盲点时轮流充当“闹钟”。`,
       forTarget: `在意见完全一致时，刻意多问一句“如果我们换个相反的立场看，会漏掉什么？”，防止同频变盲区。`,
       goldenQuote: `“我们太像了，这件事我先认领一半，另一半咱们定个死线一起搞定。”`,
     }
   }
+
+  const tags: string[] = []
+  if (a.code[2] !== b.code[2]) tags.push('先共情后讲理')
+  else tags.push('对齐底层标准')
+  if (a.code[3] !== b.code[3]) tags.push('明确时间节点')
+  else tags.push('保留弹性空间')
+  if (a.code[0] !== b.code[0]) tags.push('留出独处缓冲')
+  if (a.code[1] !== b.code[1]) tags.push('宏观+细节互译')
+  if (tags.length < 3) tags.push('定期深度复盘')
 
   const forMe =
     a.code[2] === 'T' && b.code[2] === 'F'
@@ -280,7 +304,51 @@ function getAdvice(a: PersonalityLite, b: PersonalityLite): CompatibilityAdvice 
         ? `“这件事的核心时间点是周五前，中间你怎么安排我完全信任你。”`
         : `“我们看问题的角度不太一样，正好各说各的理由，凑一块看看最优解。”`
 
-  return { forMe, forTarget, goldenQuote }
+  return { tags: tags.slice(0, 4), forMe, forTarget, goldenQuote }
+}
+
+function getSubtypeGuide(
+  a: PersonalityLite,
+  b: PersonalityLite,
+  ao?: AOPole,
+  hc?: HCPole
+): SubtypeGuide {
+  const actionRhythm =
+    ao === 'A'
+      ? `你偏向 A 果断型，与 ${b.code} 协作或恋爱时节奏通常由你率先拍板；遇到偏犹豫的 O 型伙伴时，多给一个“可回退的保底方案”能显著加快对方行动。`
+      : ao === 'O'
+        ? `你偏向 O 纠结型，面对 ${b.code} 时容易反复推演对方态度；若对方是果断的 A 型，可直接把顾虑摆到桌面上共同拍板，省掉一半精神内耗。`
+        : `当前为经典 16 型模式。若想进一步解锁 A/O（果断/纠结）子维度节奏分析，可在首页切换至「新版 64 型」体验。`
+
+  const socialTemp =
+    hc === 'H'
+      ? `你偏向 H 温暖型，天然善于营造亲和氛围；面对偏克制的 ${b.code}（尤其是 C 高冷型）时，把对方的简短回复看作常态而非冷淡，留一点呼吸感反而更长久。`
+      : hc === 'C'
+        ? `你偏向 C 高冷型，习惯保持清醒的边界感；与偏热情的 ${b.code}（尤其是 H 温暖型）互动时，偶尔主动回应一句明确肯定，对方的安全感会立刻拉满。`
+        : `当前为经典 16 型模式。切换到「新版 64 型」后，可查看 ${a.code} 与 ${b.code} 在 H/C（温暖/高冷）社交温度上的精细匹配建议。`
+
+  return { actionRhythm, socialTemp }
+}
+
+function getScenarios(a: PersonalityLite, b: PersonalityLite): CompatibilityScenarios {
+  const romance =
+    a.code[2] !== b.code[2]
+      ? `日常多用“先抱抱/先肯定”做开场白，再聊现实安排；一个负责制造温度与浪漫细节，一个负责稳稳托住未来规划。`
+      : a.code[0] !== b.code[0]
+        ? `约会采用“动态外出 + 安静窝着”交替节奏，既满足探索新鲜感，也不消耗彼此的独处电量。`
+        : `彼此很懂对方想要的安全感来源，保持适度的新鲜约会主题，能让感情长期保鲜而不流于平淡。`
+
+  const friendship =
+    a.code[1] !== b.code[1]
+      ? `作为室友或死党，最舒服的姿势是“各过各的精彩，偶尔互换情报”——一个带对方体验烟火气，一个帮对方打开新脑洞。`
+      : `你们很容易成为能熬夜长聊、互相接梗的铁杆好友，不用担心冷场或价值观错位，是最解压的精神搭子。`
+
+  const work =
+    a.code[3] !== b.code[3]
+      ? `项目分工建议：${a.code[3] === 'J' ? a.code : b.code} 负责拆解里程碑与收尾验收，${a.code[3] === 'P' ? a.code : b.code} 负责前期破局与临场救火，效率直接翻倍。`
+      : `同为 ${a.code[3]} 型搭档，沟通成本极低；只需在开工前把核心目标和风险兜底写在一张共享清单上，即可稳步交付。`
+
+  return { romance, friendship, work }
 }
 
 function getSubtypeTip(ao?: AOPole, hc?: HCPole): string | undefined {
@@ -325,6 +393,8 @@ export function getCompatibilityList(
         highlights: getHighlights(me, target),
         frictions: getFrictions(me, target),
         advice: getAdvice(me, target),
+        subtypeGuide: getSubtypeGuide(me, target, subtype?.ao, subtype?.hc),
+        scenarios: getScenarios(me, target),
         subtypeTip,
       }
     })

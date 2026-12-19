@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import ReactECharts from 'echarts-for-react'
 import {
@@ -109,6 +109,15 @@ export default function ResultPage() {
   const [posterLoading, setPosterLoading] = useState(false)
   const [compatFilter, setCompatFilter] = useState<'all' | 'high' | 'challenge'>('all')
   const [selectedMatch, setSelectedMatch] = useState<CompatibilityResult | null>(null)
+
+  useEffect(() => {
+    if (!selectedMatch) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedMatch(null)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [selectedMatch])
 
   const hasAnswers = Object.keys(answers).length > 0
 
@@ -968,43 +977,50 @@ export default function ResultPage() {
         </div>
       </div>
 
-      {/* Dual Compatibility Detail Modal */}
+      {/* Dual Compatibility Detail Modal — Wide Bento Grid */}
       {selectedMatch && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-6"
           onClick={() => setSelectedMatch(null)}
         >
           <div
-            className="glass-strong w-full max-w-xl p-6 md:p-8 relative shadow-2xl border border-white/15 space-y-5 max-h-[90vh] overflow-y-auto"
+            className="glass-strong w-full max-w-5xl p-5 sm:p-7 md:p-8 relative shadow-2xl border border-white/15 space-y-5 max-h-[92vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               onClick={() => setSelectedMatch(null)}
               className="absolute top-4 right-4 p-2 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
-              aria-label="关闭"
+              aria-label="关闭（ESC）"
+              title="关闭（ESC）"
             >
               <X className="w-5 h-5" />
             </button>
 
-            {/* Header: Dual Avatars + One-Liner */}
-            <div className="text-center">
+            {/* Title */}
+            <div className="flex flex-wrap items-center gap-3 pr-10 border-b border-white/10 pb-3">
+              <Users className="w-5 h-5" style={{ color: campColor }} />
+              <h3 className="text-lg md:text-xl font-bold text-white">双人深度匹配报告</h3>
               <span
-                className={`inline-block text-xs px-3 py-1 rounded-full border mb-3 ${getScoreBadgeClass(
+                className={`text-xs px-3 py-0.5 rounded-full border ${getScoreBadgeClass(
                   selectedMatch.score
                 )}`}
               >
-                {selectedMatch.label} · 综合契合度 {selectedMatch.score}%
+                {selectedMatch.label}
               </span>
+            </div>
 
-              <div className="flex items-center justify-center gap-6 my-3">
+            {/* Hero Overview: Horizontal Layout */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center bg-white/[0.03] border border-white/10 rounded-2xl p-5">
+              {/* Left: Dual Avatars + Center Score */}
+              <div className="lg:col-span-5 flex items-center justify-around gap-3">
                 <div className="flex flex-col items-center">
                   <img
                     src={`./avatars/${personality.code.toLowerCase()}.svg`}
                     alt={personality.code}
-                    className="w-20 h-20 object-contain drop-shadow-lg"
+                    className="w-20 h-20 md:w-24 md:h-24 object-contain drop-shadow-xl"
                   />
-                  <span className="font-bold text-sm mt-1" style={{ color: campColor }}>
+                  <span className="font-bold text-sm md:text-base mt-1.5" style={{ color: campColor }}>
                     {fullType}
                   </span>
                   <span className="text-xs text-gray-400">{personality.name_cn}</span>
@@ -1012,60 +1028,63 @@ export default function ResultPage() {
 
                 <div className="flex flex-col items-center gap-1">
                   <Heart className="w-6 h-6 text-rose-400" />
-                  <span className="font-mono text-xl font-extrabold text-white">
+                  <span className="font-mono text-3xl md:text-4xl font-extrabold tracking-tight text-white">
                     {selectedMatch.score}%
                   </span>
+                  <span className="text-[11px] text-gray-400">综合契合度</span>
                 </div>
 
                 <div className="flex flex-col items-center">
                   <img
                     src={`./avatars/${selectedMatch.targetCode.toLowerCase()}.svg`}
                     alt={selectedMatch.targetCode}
-                    className="w-20 h-20 object-contain drop-shadow-lg"
+                    className="w-20 h-20 md:w-24 md:h-24 object-contain drop-shadow-xl"
                   />
-                  <span className="font-bold text-sm mt-1" style={{ color: selectedMatch.campColor }}>
+                  <span className="font-bold text-sm md:text-base mt-1.5" style={{ color: selectedMatch.campColor }}>
                     {selectedMatch.targetCode}
                   </span>
                   <span className="text-xs text-gray-400">{selectedMatch.targetName}</span>
                 </div>
               </div>
 
-              <p className="text-xs md:text-sm italic text-gray-200 bg-white/[0.04] border border-white/10 rounded-xl px-4 py-2.5 leading-relaxed mt-3">
-                💞「{selectedMatch.oneLiner}」
-              </p>
+              {/* Right: One-liner + 3 Sub-score Bars */}
+              <div className="lg:col-span-7 space-y-4">
+                <p className="text-sm md:text-base italic text-gray-200 bg-white/[0.04] border border-white/10 rounded-xl px-4 py-3 leading-relaxed">
+                  💞「{selectedMatch.oneLiner}」
+                </p>
 
-              {/* 3 Sub-score Bars */}
-              <div className="grid grid-cols-1 gap-2.5 mt-4 text-left bg-white/[0.03] border border-white/8 rounded-xl p-4">
-                {[
-                  { label: '恋爱 / 情感契合度', value: selectedMatch.subScores.romance, color: '#f43f5e' },
-                  { label: '日常沟通顺畅度', value: selectedMatch.subScores.communication, color: '#38bdf8' },
-                  { label: '工作 / 学业搭档度', value: selectedMatch.subScores.work, color: '#10b981' },
-                ].map((bar) => (
-                  <div key={bar.label} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-gray-300">{bar.label}</span>
-                      <span className="font-mono font-bold text-white">{bar.value}%</span>
+                <div className="space-y-2.5">
+                  {[
+                    { label: '恋爱 / 情感契合度', value: selectedMatch.subScores.romance, color: '#f43f5e' },
+                    { label: '日常沟通顺畅度', value: selectedMatch.subScores.communication, color: '#38bdf8' },
+                    { label: '工作 / 学业搭档度', value: selectedMatch.subScores.work, color: '#10b981' },
+                  ].map((bar) => (
+                    <div key={bar.label} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-gray-300">{bar.label}</span>
+                        <span className="font-mono font-bold text-white">{bar.value}%</span>
+                      </div>
+                      <div className="h-2.5 w-full bg-white/10 rounded-full overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all duration-500"
+                          style={{ width: `${bar.value}%`, backgroundColor: bar.color }}
+                        />
+                      </div>
                     </div>
-                    <div className="h-2 w-full bg-white/10 rounded-full overflow-hidden">
-                      <div
-                        className="h-full rounded-full transition-all duration-500"
-                        style={{ width: `${bar.value}%`, backgroundColor: bar.color }}
-                      />
-                    </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
             </div>
 
-            {/* Deep Sections */}
-            <div className="space-y-4 text-sm">
-              {/* Highlights */}
-              <div className="p-4 rounded-xl bg-emerald-500/8 border border-emerald-500/20 space-y-2.5">
-                <div className="font-bold text-emerald-300 flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4" />
-                  <span>相处亮点</span>
+            {/* 2×2 Bento Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Top-Left: Highlights (Emerald) */}
+              <div className="p-5 rounded-2xl bg-emerald-500/8 border border-emerald-500/25 space-y-3">
+                <div className="font-bold text-emerald-300 flex items-center gap-2 text-base">
+                  <Sparkles className="w-5 h-5" />
+                  <span>相处亮点与互补优势</span>
                 </div>
-                <ul className="space-y-2 text-xs md:text-sm text-gray-200 leading-relaxed">
+                <ul className="space-y-2.5 text-xs md:text-sm text-gray-200 leading-relaxed">
                   {selectedMatch.highlights.map((h, i) => (
                     <li key={i} className="flex items-start gap-2">
                       <span className="text-emerald-400 mt-1 shrink-0">•</span>
@@ -1075,10 +1094,10 @@ export default function ResultPage() {
                 </ul>
               </div>
 
-              {/* Frictions */}
-              <div className="p-4 rounded-xl bg-amber-500/8 border border-amber-500/20 space-y-2.5">
-                <div className="font-bold text-amber-300 flex items-center gap-1.5">
-                  <AlertTriangle className="w-4 h-4" />
+              {/* Top-Right: Frictions (Amber) */}
+              <div className="p-5 rounded-2xl bg-amber-500/8 border border-amber-500/25 space-y-3">
+                <div className="font-bold text-amber-300 flex items-center gap-2 text-base">
+                  <AlertTriangle className="w-5 h-5" />
                   <span>潜在摩擦与典型吵架剧本</span>
                 </div>
                 <ul className="space-y-2.5 text-xs md:text-sm text-gray-200 leading-relaxed">
@@ -1091,11 +1110,21 @@ export default function ResultPage() {
                 </ul>
               </div>
 
-              {/* Advice */}
-              <div className="p-4 rounded-xl bg-white/6 border border-white/12 space-y-3">
-                <div className="font-bold text-white flex items-center gap-1.5">
-                  <Sliders className="w-4 h-4" style={{ color: campColor }} />
-                  <span>关系升级攻略</span>
+              {/* Bottom-Left: Advice & Tags (Sky / Indigo) */}
+              <div className="p-5 rounded-2xl bg-sky-500/8 border border-sky-500/25 space-y-3">
+                <div className="font-bold text-sky-300 flex items-center gap-2 text-base">
+                  <Sliders className="w-5 h-5" />
+                  <span>分角色升级攻略与避坑金句</span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {selectedMatch.advice.tags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="text-xs px-2.5 py-1 rounded-full bg-sky-500/15 text-sky-200 border border-sky-500/30"
+                    >
+                      {tag}
+                    </span>
+                  ))}
                 </div>
                 <div className="space-y-2 text-xs md:text-sm text-gray-200 leading-relaxed">
                   <p>
@@ -1107,26 +1136,51 @@ export default function ResultPage() {
                     {selectedMatch.advice.forTarget}
                   </p>
                 </div>
-                <div className="p-3 rounded-lg bg-white/[0.05] border-l-2 text-xs md:text-sm text-gray-200 leading-relaxed" style={{ borderColor: campColor }}>
+                <div className="p-3 rounded-xl bg-white/[0.05] border-l-2 border-sky-400 text-xs md:text-sm text-gray-200 leading-relaxed">
                   <span className="font-semibold text-white">💬 沟通避坑金句：</span>
                   {selectedMatch.advice.goldenQuote}
                 </div>
               </div>
 
-              {/* 64-type Subtype Tip */}
-              {selectedMatch.subtypeTip && (
-                <div className="p-4 rounded-xl bg-indigo-500/10 border border-indigo-500/25 space-y-2">
-                  <div className="font-bold text-indigo-300 flex items-center gap-1.5">
-                    <Layers className="w-4 h-4" />
-                    <span>64 型子维度互动补丁</span>
-                  </div>
-                  {selectedMatch.subtypeTip.split('\n').map((line, i) => (
-                    <p key={i} className="text-gray-200 leading-relaxed text-xs md:text-sm">
-                      {line}
-                    </p>
-                  ))}
+              {/* Bottom-Right: 64-Type Subtype Guide (Pink / Cyan) */}
+              <div className="p-5 rounded-2xl bg-fuchsia-500/8 border border-fuchsia-500/25 space-y-3">
+                <div className="font-bold text-fuchsia-300 flex items-center gap-2 text-base">
+                  <Layers className="w-5 h-5" />
+                  <span>64 型子维度互动指南（A/O & H/C）</span>
                 </div>
-              )}
+                <div className="space-y-3 text-xs md:text-sm text-gray-200 leading-relaxed">
+                  <div className="p-3.5 rounded-xl bg-white/[0.04] border border-white/10">
+                    <div className="font-semibold text-cyan-300 mb-1">⏱ 行动节奏匹配（A/O）</div>
+                    <p>{selectedMatch.subtypeGuide.actionRhythm}</p>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-white/[0.04] border border-white/10">
+                    <div className="font-semibold text-pink-300 mb-1">🌡 社交温度匹配（H/C）</div>
+                    <p>{selectedMatch.subtypeGuide.socialTemp}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Full-Width Bottom Card: 3 Scenarios */}
+            <div className="p-5 rounded-2xl bg-white/[0.04] border border-white/12 space-y-3">
+              <div className="font-bold text-white flex items-center gap-2 text-base">
+                <Users className="w-5 h-5" style={{ color: campColor }} />
+                <span>恋爱 / 友情 / 合作 三大场景速查</span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs md:text-sm text-gray-200 leading-relaxed">
+                <div className="p-4 rounded-xl bg-rose-500/8 border border-rose-500/20">
+                  <div className="font-semibold text-rose-300 mb-1.5">💖 恋人模式</div>
+                  <p>{selectedMatch.scenarios.romance}</p>
+                </div>
+                <div className="p-4 rounded-xl bg-sky-500/8 border border-sky-500/20">
+                  <div className="font-semibold text-sky-300 mb-1.5">🤝 室友 / 死党</div>
+                  <p>{selectedMatch.scenarios.friendship}</p>
+                </div>
+                <div className="p-4 rounded-xl bg-emerald-500/8 border border-emerald-500/20">
+                  <div className="font-semibold text-emerald-300 mb-1.5">🚀 项目搭档</div>
+                  <p>{selectedMatch.scenarios.work}</p>
+                </div>
+              </div>
             </div>
           </div>
         </div>
