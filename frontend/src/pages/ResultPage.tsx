@@ -15,13 +15,28 @@ import {
   CheckCircle2,
   AlertTriangle,
   Sliders,
+  Layers,
+  Users,
+  X,
+  Flame,
+  ShieldAlert,
 } from 'lucide-react'
-import questions from '../data/questions.json'
+import baseQuestions from '../data/questions.json'
+import extraQuestions64 from '../data/questions64.json'
 import personalities from '../data/personalities.json'
 import { MBTI_REPORTS, buildDimensionAdjustmentText } from '../data/mbtiReports'
+import {
+  SUBTYPE_LETTERS,
+  SUBTYPE_COMBOS,
+  type AOPole,
+  type HCPole,
+  type SubtypeComboKey,
+} from '../data/subtypeReports'
+import { getCompatibilityList, type CompatibilityResult } from '../data/compatibility'
 import { generatePosterBlob } from '../services/poster'
 
 const STORAGE_KEY = 'mbti_answers'
+const MODE_STORAGE_KEY = 'mbti_mode'
 
 interface Personality {
   code: string
@@ -34,7 +49,7 @@ interface Personality {
 }
 
 interface DimensionResult {
-  key: 'EI' | 'SN' | 'TF' | 'JP' | 'AT'
+  key: 'EI' | 'SN' | 'TF' | 'JP' | 'AT' | 'AO' | 'HC'
   leftLabel: string
   leftCode: string
   rightLabel: string
@@ -65,8 +80,23 @@ const STACK_ROLES = [
   '劣势功能 · 盲区与突破口',
 ]
 
+function getScoreBadgeClass(score: number): string {
+  if (score >= 88) return 'bg-emerald-500/20 text-emerald-300 border-emerald-500/35'
+  if (score >= 73) return 'bg-sky-500/20 text-sky-300 border-sky-500/35'
+  if (score >= 60) return 'bg-amber-500/20 text-amber-300 border-amber-500/35'
+  return 'bg-rose-500/20 text-rose-300 border-rose-500/35'
+}
+
 export default function ResultPage() {
   const navigate = useNavigate()
+  const [mode] = useState<'16' | '64'>(() => {
+    try {
+      return localStorage.getItem(MODE_STORAGE_KEY) === '16' ? '16' : '64'
+    } catch {
+      return '64'
+    }
+  })
+
   const [answers] = useState<Record<number, number>>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY)
@@ -75,41 +105,59 @@ export default function ResultPage() {
       return {}
     }
   })
+
   const [posterLoading, setPosterLoading] = useState(false)
+  const [compatFilter, setCompatFilter] = useState<'all' | 'high' | 'challenge'>('all')
+  const [selectedMatch, setSelectedMatch] = useState<CompatibilityResult | null>(null)
 
   const hasAnswers = Object.keys(answers).length > 0
 
   const analysis = useMemo(() => {
-    const rawSums: Record<'EI' | 'SN' | 'TF' | 'JP' | 'AT', number> = {
+    const rawSums: Record<'EI' | 'SN' | 'TF' | 'JP' | 'AT' | 'AO' | 'HC', number> = {
       EI: 0,
       SN: 0,
       TF: 0,
       JP: 0,
       AT: 0,
+      AO: 0,
+      HC: 0,
     }
 
-    for (const q of questions) {
+    for (const q of baseQuestions) {
       const val = answers[q.id] ?? 0
       const dim = q.dimension as 'EI' | 'SN' | 'TF' | 'JP' | 'AT'
       rawSums[dim] += val * q.direction
     }
 
-    const toPct = (sum: number) => Math.min(99, Math.max(1, Math.round(((sum + 30) / 60) * 100)))
+    for (const q of extraQuestions64) {
+      const val = answers[q.id] ?? 0
+      const dim = q.dimension as 'AO' | 'HC'
+      rawSums[dim] += val * q.direction
+    }
 
-    const pctE = toPct(rawSums.EI)
+    const toPct = (sum: number, maxAbs: number) =>
+      Math.min(99, Math.max(1, Math.round(((sum + maxAbs) / (maxAbs * 2)) * 100)))
+
+    const pctE = toPct(rawSums.EI, 30)
     const pctI = 100 - pctE
 
-    const pctN = toPct(rawSums.SN)
+    const pctN = toPct(rawSums.SN, 30)
     const pctS = 100 - pctN
 
-    const pctT = toPct(rawSums.TF)
+    const pctT = toPct(rawSums.TF, 30)
     const pctF = 100 - pctT
 
-    const pctJ = toPct(rawSums.JP)
+    const pctJ = toPct(rawSums.JP, 30)
     const pctP = 100 - pctJ
 
-    const pctA = toPct(rawSums.AT)
+    const pctA = toPct(rawSums.AT, 30)
     const pctTurb = 100 - pctA
+
+    const pctAO_A = toPct(rawSums.AO, 18)
+    const pctAO_O = 100 - pctAO_A
+
+    const pctHC_H = toPct(rawSums.HC, 18)
+    const pctHC_C = 100 - pctHC_H
 
     const code4 =
       (pctE >= 50 ? 'E' : 'I') +
@@ -117,15 +165,19 @@ export default function ResultPage() {
       (pctT >= 50 ? 'T' : 'F') +
       (pctJ >= 50 ? 'J' : 'P')
 
-    const subtype: 'A' | 'T' = pctA >= 50 ? 'A' : 'T'
-    const fullType = `${code4}-${subtype}`
+    const subtype16: 'A' | 'T' = pctA >= 50 ? 'A' : 'T'
+    const aoPole: AOPole = pctAO_A >= 50 ? 'A' : 'O'
+    const hcPole: HCPole = pctHC_H >= 50 ? 'H' : 'C'
+    const comboKey = `${aoPole}${hcPole}` as SubtypeComboKey
+
+    const fullType = mode === '64' ? `${code4}-${comboKey}` : `${code4}-${subtype16}`
 
     const personality: Personality =
       (personalities as Personality[]).find((p) => p.code === code4) ||
       (personalities as Personality[])[0]
 
     const makeDim = (
-      key: 'EI' | 'SN' | 'TF' | 'JP' | 'AT',
+      key: DimensionResult['key'],
       leftLabel: string,
       leftCode: string,
       rightLabel: string,
@@ -158,12 +210,19 @@ export default function ResultPage() {
       makeDim('AT', '坚决', 'A', '动荡', 'T', pctA, pctTurb),
     ]
 
-    const backendScores = {
+    if (mode === '64') {
+      dimensions.push(
+        makeDim('AO', '果断', 'A', '纠结', 'O', pctAO_A, pctAO_O),
+        makeDim('HC', '温暖', 'H', '高冷', 'C', pctHC_H, pctHC_C)
+      )
+    }
+
+    const posterScores = {
       EI: pctE,
       SN: pctN,
       TF: pctT,
       JP: pctJ,
-      AT: pctA,
+      AT: mode === '64' ? pctAO_A : pctA,
     }
 
     const stackBonus: Record<string, number> = {}
@@ -184,23 +243,60 @@ export default function ResultPage() {
     }
 
     const report = MBTI_REPORTS[code4] || MBTI_REPORTS.INTJ
-    const dimensionNotes = buildDimensionAdjustmentText(backendScores, subtype)
+    const dimensionNotes = buildDimensionAdjustmentText(posterScores, subtype16)
+    const comboReport = SUBTYPE_COMBOS[comboKey]
+    const aoReport = SUBTYPE_LETTERS[aoPole]
+    const hcReport = SUBTYPE_LETTERS[hcPole]
+
+    const compatibility = getCompatibilityList(
+      code4,
+      mode === '64' ? { ao: aoPole, hc: hcPole } : undefined
+    )
 
     return {
       code4,
-      subtype,
+      subtype16,
+      aoPole,
+      hcPole,
+      comboKey,
       fullType,
       personality,
       dimensions,
-      backendScores,
+      posterScores,
       jungFunctions,
       report,
       dimensionNotes,
+      comboReport,
+      aoReport,
+      hcReport,
+      compatibility,
     }
-  }, [answers])
+  }, [answers, mode])
 
-  const { fullType, personality, dimensions, backendScores, jungFunctions, report, dimensionNotes } = analysis
+  const {
+    fullType,
+    personality,
+    dimensions,
+    posterScores,
+    jungFunctions,
+    report,
+    dimensionNotes,
+    comboReport,
+    aoReport,
+    hcReport,
+    compatibility,
+  } = analysis
   const campColor = personality.campColor
+
+  const filteredMatches = useMemo(() => {
+    if (compatFilter === 'high') {
+      return compatibility.all16.filter((m) => m.score >= 73)
+    }
+    if (compatFilter === 'challenge') {
+      return compatibility.all16.filter((m) => m.score < 68)
+    }
+    return compatibility.all16
+  }, [compatibility.all16, compatFilter])
 
   const handleDownloadPoster = async () => {
     setPosterLoading(true)
@@ -208,7 +304,7 @@ export default function ResultPage() {
       const blob = await generatePosterBlob({
         type: fullType,
         typeName: personality.name_cn,
-        scores: backendScores,
+        scores: posterScores,
         traits: personality.traits,
         quote: personality.quote,
         campColor,
@@ -286,7 +382,7 @@ export default function ResultPage() {
           <Brain className="w-12 h-12 text-indigo-400 mx-auto mb-4" />
           <h2 className="text-xl font-bold mb-2">暂无测评数据</h2>
           <p className="text-sm text-gray-400 mb-6">
-            请先完成 50 道性格测评题，或使用答题页右上角的「快速模拟」体验结果看板。
+            请先完成性格测评题，或使用答题页右上角的「快速模拟」体验结果看板。
           </p>
           <button
             onClick={() => navigate('/test')}
@@ -375,12 +471,32 @@ export default function ResultPage() {
             </div>
 
             <div className="flex-1 text-center md:text-left">
-              <div
-                className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium mb-3"
-                style={{ backgroundColor: `${campColor}25`, color: campColor }}
-              >
-                <Award className="w-3.5 h-3.5" />
-                <span>{analysis.subtype === 'A' ? '坚决型 (-A)' : '动荡型 (-T)'}</span>
+              <div className="flex flex-wrap justify-center md:justify-start items-center gap-2 mb-3">
+                <div
+                  className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium"
+                  style={{ backgroundColor: `${campColor}25`, color: campColor }}
+                >
+                  <Award className="w-3.5 h-3.5" />
+                  <span>
+                    {mode === '64'
+                      ? `新版 64 型 · ${aoReport.name} / ${hcReport.name}`
+                      : analysis.subtype16 === 'A'
+                        ? '经典 16 型 · 坚决型 (-A)'
+                        : '经典 16 型 · 动荡型 (-T)'}
+                  </span>
+                </div>
+                {mode === '64' && (
+                  <span
+                    className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium border"
+                    style={{
+                      backgroundColor: `${comboReport.color}20`,
+                      color: comboReport.color,
+                      borderColor: `${comboReport.color}40`,
+                    }}
+                  >
+                    {comboReport.title}
+                  </span>
+                )}
               </div>
 
               <div className="flex flex-col md:flex-row md:items-baseline gap-2 md:gap-4 mb-2">
@@ -413,16 +529,20 @@ export default function ResultPage() {
           </div>
         </div>
 
-        {/* 5-Dimension Percentage Bars */}
+        {/* Dimension Percentage Bars (5 in 16-type, 7 in 64-type) */}
         <div className="glass p-6 md:p-8">
           <div className="flex items-center gap-2 mb-6">
             <Activity className="w-5 h-5" style={{ color: campColor }} />
-            <h2 className="text-xl font-bold">五维人格倾向光谱</h2>
+            <h2 className="text-xl font-bold">
+              {mode === '64' ? '七维人格倾向光谱（含 64 型子维度）' : '五维人格倾向光谱'}
+            </h2>
           </div>
 
           <div className="space-y-6">
             {dimensions.map((d) => {
               const leftWins = d.leftPct >= d.rightPct
+              const isSubtype = d.key === 'AO' || d.key === 'HC'
+              const barColor = d.key === 'AO' ? '#10b981' : d.key === 'HC' ? '#f43f5e' : campColor
               return (
                 <div key={d.key} className="space-y-2">
                   <div className="flex items-center justify-between text-sm">
@@ -436,6 +556,11 @@ export default function ResultPage() {
                     </div>
 
                     <div className="flex items-center gap-1.5">
+                      {isSubtype && (
+                        <span className="text-[11px] px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                          64型子维
+                        </span>
+                      )}
                       {d.isEdge && (
                         <span className="text-xs px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
                           边缘摇摆
@@ -445,9 +570,9 @@ export default function ResultPage() {
                         <span
                           className="text-xs px-2 py-0.5 rounded-full border"
                           style={{
-                            backgroundColor: `${campColor}25`,
-                            color: campColor,
-                            borderColor: `${campColor}50`,
+                            backgroundColor: `${barColor}25`,
+                            color: barColor,
+                            borderColor: `${barColor}50`,
                           }}
                         >
                           显著特质
@@ -470,14 +595,14 @@ export default function ResultPage() {
                       className="h-full transition-all duration-700"
                       style={{
                         width: `${d.leftPct}%`,
-                        backgroundColor: leftWins ? campColor : 'rgba(255,255,255,0.18)',
+                        backgroundColor: leftWins ? barColor : 'rgba(255,255,255,0.18)',
                       }}
                     />
                     <div
                       className="h-full transition-all duration-700"
                       style={{
                         width: `${d.rightPct}%`,
-                        backgroundColor: !leftWins ? campColor : 'rgba(255,255,255,0.12)',
+                        backgroundColor: !leftWins ? barColor : 'rgba(255,255,255,0.12)',
                       }}
                     />
                   </div>
@@ -486,6 +611,68 @@ export default function ResultPage() {
             })}
           </div>
         </div>
+
+        {/* 64-Type Subtype Deep Dive Card */}
+        {mode === '64' && (
+          <div
+            className="glass p-6 md:p-8 space-y-6 border"
+            style={{ borderColor: `${comboReport.color}40` }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-4">
+              <div className="flex items-center gap-2">
+                <Layers className="w-5 h-5" style={{ color: comboReport.color }} />
+                <h2 className="text-xl font-bold">子维度深度解读（A/O & H/C）</h2>
+              </div>
+              <span
+                className="text-xs font-semibold px-3 py-1 rounded-full border"
+                style={{
+                  backgroundColor: `${comboReport.color}20`,
+                  color: comboReport.color,
+                  borderColor: `${comboReport.color}45`,
+                }}
+              >
+                {comboReport.title}
+              </span>
+            </div>
+
+            <p className="text-sm md:text-base text-gray-300 leading-relaxed">{comboReport.summary}</p>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-bold" style={{ color: aoReport.color }}>
+                    {aoReport.code} · {aoReport.name}
+                  </span>
+                  <span className="text-xs text-gray-400">{aoReport.tagline}</span>
+                </div>
+                <p className="text-xs md:text-sm text-gray-300 leading-relaxed">{aoReport.description}</p>
+                <p className="text-xs text-gray-400 pt-1 border-t border-white/8">💡 {aoReport.tip}</p>
+              </div>
+
+              <div className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-bold" style={{ color: hcReport.color }}>
+                    {hcReport.code} · {hcReport.name}
+                  </span>
+                  <span className="text-xs text-gray-400">{hcReport.tagline}</span>
+                </div>
+                <p className="text-xs md:text-sm text-gray-300 leading-relaxed">{hcReport.description}</p>
+                <p className="text-xs text-gray-400 pt-1 border-t border-white/8">💡 {hcReport.tip}</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs md:text-sm text-gray-300">
+              <div className="p-4 rounded-xl bg-white/[0.03] border border-white/8">
+                <div className="font-semibold text-white mb-1.5">职场风格微调</div>
+                <p className="leading-relaxed">{comboReport.workStyle}</p>
+              </div>
+              <div className="p-4 rounded-xl bg-white/[0.03] border border-white/8">
+                <div className="font-semibold text-white mb-1.5">情绪内耗与社交建议</div>
+                <p className="leading-relaxed">{comboReport.advice}</p>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Jung 8 Cognitive Functions */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -530,13 +717,11 @@ export default function ResultPage() {
             <h2 className="text-xl font-bold">深度性格解析报告</h2>
           </div>
 
-          {/* Overview */}
           <div>
             <h3 className="text-base font-bold text-white mb-3">性格底色与思维模式</h3>
             <p className="text-sm md:text-base text-gray-300 leading-relaxed">{report.overview}</p>
           </div>
 
-          {/* Dynamic Dimension Adjustments */}
           <div className="p-5 rounded-2xl bg-white/5 border border-white/10 space-y-3">
             <div className="flex items-center gap-2 text-sm font-bold text-white">
               <Sliders className="w-4 h-4" style={{ color: campColor }} />
@@ -551,7 +736,6 @@ export default function ResultPage() {
             </div>
           </div>
 
-          {/* Strengths & Blindspots */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="p-5 rounded-2xl bg-emerald-500/5 border border-emerald-500/20">
               <div className="flex items-center gap-2 text-base font-bold text-emerald-300 mb-4">
@@ -584,7 +768,6 @@ export default function ResultPage() {
             </div>
           </div>
 
-          {/* Career & Relationships */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="p-5 rounded-2xl bg-white/5 border border-white/10 space-y-3">
               <div className="flex items-center gap-2 text-base font-bold text-white">
@@ -628,6 +811,141 @@ export default function ResultPage() {
           </div>
         </div>
 
+        {/* Personality Compatibility Map */}
+        <div className="glass p-6 md:p-8 space-y-8">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+            <div className="flex items-center gap-2">
+              <Users className="w-5 h-5" style={{ color: campColor }} />
+              <h2 className="text-xl font-bold">人格匹配图谱</h2>
+            </div>
+            <span className="text-xs text-gray-400">点击任意人格卡片查看双人详细相处攻略</span>
+          </div>
+
+          {/* Top 3 Best */}
+          <div className="space-y-3">
+            <div className="flex items-center gap-2 text-sm font-bold text-emerald-300">
+              <Flame className="w-4 h-4" />
+              <span>Top 3 最匹配人格 · 灵魂共振</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {compatibility.top3Best.map((item, idx) => (
+                <button
+                  key={item.targetCode}
+                  type="button"
+                  onClick={() => setSelectedMatch(item)}
+                  className="text-left p-4 rounded-2xl bg-emerald-500/8 hover:bg-emerald-500/14 border border-emerald-500/25 transition-all hover:-translate-y-1 flex flex-col items-center gap-2 relative overflow-hidden"
+                >
+                  <span className="absolute top-2.5 left-3 text-[11px] font-mono text-emerald-300/80">
+                    #{idx + 1}
+                  </span>
+                  <span className={`absolute top-2.5 right-2.5 text-[11px] px-2 py-0.5 rounded-full border ${getScoreBadgeClass(item.score)}`}>
+                    {item.score}%
+                  </span>
+                  <img
+                    src={`./avatars/${item.targetCode.toLowerCase()}.svg`}
+                    alt={item.targetCode}
+                    className="w-20 h-20 object-contain mt-3 drop-shadow-lg"
+                  />
+                  <div className="text-center">
+                    <div className="font-bold text-white tracking-wider">{item.targetCode}</div>
+                    <div className="text-xs text-gray-400 mb-1.5">{item.targetName}</div>
+                    <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200">
+                      {item.label}
+                    </span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Top 3 Worst */}
+          <div className="space-y-3">
+            <div className="flex items-center gap-2 text-sm font-bold text-rose-300">
+              <ShieldAlert className="w-4 h-4" />
+              <span>Top 3 最不匹配人格 · 磨合挑战</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {compatibility.top3Worst.map((item) => (
+                <button
+                  key={item.targetCode}
+                  type="button"
+                  onClick={() => setSelectedMatch(item)}
+                  className="text-left p-4 rounded-2xl bg-rose-500/6 hover:bg-rose-500/12 border border-rose-500/20 transition-all hover:-translate-y-1 flex flex-col items-center gap-2 relative overflow-hidden"
+                >
+                  <span className={`absolute top-2.5 right-2.5 text-[11px] px-2 py-0.5 rounded-full border ${getScoreBadgeClass(item.score)}`}>
+                    {item.score}%
+                  </span>
+                  <img
+                    src={`./avatars/${item.targetCode.toLowerCase()}.svg`}
+                    alt={item.targetCode}
+                    className="w-20 h-20 object-contain mt-3 drop-shadow-lg"
+                  />
+                  <div className="text-center">
+                    <div className="font-bold text-white tracking-wider">{item.targetCode}</div>
+                    <div className="text-xs text-gray-400 mb-1.5">{item.targetName}</div>
+                    <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-200">
+                      {item.label}
+                    </span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* All 16 Matrix */}
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="text-sm font-bold text-white">全部 16 型匹配关系矩阵</h3>
+              <div className="inline-flex p-1 rounded-full bg-white/6 border border-white/10">
+                {(
+                  [
+                    ['all', '全部'],
+                    ['high', '高契合'],
+                    ['challenge', '需磨合'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setCompatFilter(key)}
+                    className={`px-3 py-1 rounded-full text-xs transition-colors ${
+                      compatFilter === key
+                        ? 'bg-white/15 text-white font-medium'
+                        : 'text-gray-400 hover:text-gray-200'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+              {filteredMatches.map((item) => (
+                <button
+                  key={item.targetCode}
+                  type="button"
+                  onClick={() => setSelectedMatch(item)}
+                  className="p-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 transition-all flex items-center gap-3 text-left"
+                >
+                  <img
+                    src={`./avatars/${item.targetCode.toLowerCase()}.svg`}
+                    alt={item.targetCode}
+                    className="w-11 h-11 object-contain shrink-0"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-bold text-sm text-white">{item.targetCode}</span>
+                      <span className="font-mono text-xs text-gray-300">{item.score}%</span>
+                    </div>
+                    <div className="text-[11px] text-gray-400 truncate">{item.label}</div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
         {/* Bottom Actions */}
         <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
           <button
@@ -649,6 +967,100 @@ export default function ResultPage() {
           </button>
         </div>
       </div>
+
+      {/* Dual Compatibility Detail Modal */}
+      {selectedMatch && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+          onClick={() => setSelectedMatch(null)}
+        >
+          <div
+            className="glass-strong w-full max-w-lg p-6 md:p-7 relative shadow-2xl border border-white/15 space-y-5 max-h-[90vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setSelectedMatch(null)}
+              className="absolute top-4 right-4 p-2 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
+              aria-label="关闭"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="text-center">
+              <span className={`inline-block text-xs px-3 py-1 rounded-full border mb-3 ${getScoreBadgeClass(selectedMatch.score)}`}>
+                {selectedMatch.label} · 契合度 {selectedMatch.score}%
+              </span>
+
+              <div className="flex items-center justify-center gap-6 my-3">
+                <div className="flex flex-col items-center">
+                  <img
+                    src={`./avatars/${personality.code.toLowerCase()}.svg`}
+                    alt={personality.code}
+                    className="w-20 h-20 object-contain drop-shadow-lg"
+                  />
+                  <span className="font-bold text-sm mt-1" style={{ color: campColor }}>
+                    {fullType}
+                  </span>
+                  <span className="text-xs text-gray-400">{personality.name_cn}</span>
+                </div>
+
+                <div className="flex flex-col items-center gap-1">
+                  <Heart className="w-6 h-6 text-rose-400" />
+                  <span className="font-mono text-lg font-extrabold text-white">{selectedMatch.score}%</span>
+                </div>
+
+                <div className="flex flex-col items-center">
+                  <img
+                    src={`./avatars/${selectedMatch.targetCode.toLowerCase()}.svg`}
+                    alt={selectedMatch.targetCode}
+                    className="w-20 h-20 object-contain drop-shadow-lg"
+                  />
+                  <span className="font-bold text-sm mt-1" style={{ color: selectedMatch.campColor }}>
+                    {selectedMatch.targetCode}
+                  </span>
+                  <span className="text-xs text-gray-400">{selectedMatch.targetName}</span>
+                </div>
+              </div>
+
+              {/* Gauge Bar */}
+              <div className="w-full h-2.5 bg-white/10 rounded-full overflow-hidden mt-3">
+                <div
+                  className="h-full rounded-full transition-all duration-500"
+                  style={{
+                    width: `${selectedMatch.score}%`,
+                    background: `linear-gradient(90deg, ${campColor}, ${selectedMatch.campColor})`,
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-3 text-sm">
+              <div className="p-4 rounded-xl bg-emerald-500/8 border border-emerald-500/20">
+                <div className="font-bold text-emerald-300 mb-1">相处亮点（优势）</div>
+                <p className="text-gray-200 leading-relaxed text-xs md:text-sm">{selectedMatch.highlights}</p>
+              </div>
+
+              <div className="p-4 rounded-xl bg-amber-500/8 border border-amber-500/20">
+                <div className="font-bold text-amber-300 mb-1">潜在摩擦（雷区）</div>
+                <p className="text-gray-200 leading-relaxed text-xs md:text-sm">{selectedMatch.friction}</p>
+              </div>
+
+              <div className="p-4 rounded-xl bg-white/6 border border-white/12">
+                <div className="font-bold text-white mb-1">关系升级建议（攻略）</div>
+                <p className="text-gray-200 leading-relaxed text-xs md:text-sm">{selectedMatch.advice}</p>
+              </div>
+
+              {selectedMatch.subtypeTip && (
+                <div className="p-4 rounded-xl bg-indigo-500/10 border border-indigo-500/25">
+                  <div className="font-bold text-indigo-300 mb-1">64 型子维度相处小贴士</div>
+                  <p className="text-gray-200 leading-relaxed text-xs md:text-sm">{selectedMatch.subtypeTip}</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

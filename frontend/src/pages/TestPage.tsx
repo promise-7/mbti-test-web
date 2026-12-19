@@ -1,15 +1,50 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronLeft, Zap, SkipForward } from 'lucide-react'
-import questions from '../data/questions.json'
+import baseQuestions from '../data/questions.json'
+import extraQuestions64 from '../data/questions64.json'
 
 const STORAGE_KEY = 'mbti_answers'
+const MODE_STORAGE_KEY = 'mbti_mode'
 const SCALE_LABELS = ['非常同意', '同意', '略微同意', '中立', '略微不同意', '不同意', '非常不同意']
 const SCALE_VALUES = [3, 2, 1, 0, -1, -2, -3]
 const SCALE_SIZES = ['w-14 h-14', 'w-12 h-12', 'w-10 h-10', 'w-9 h-9', 'w-10 h-10', 'w-12 h-12', 'w-14 h-14']
 
+const DIMENSION_LABELS: Record<string, string> = {
+  EI: '外向 / 内向',
+  SN: '直觉 / 实感',
+  TF: '理智 / 情感',
+  JP: '计划 / 展望',
+  AT: '坚决 / 动荡',
+  AO: '果断 / 纠结',
+  HC: '温暖 / 高冷',
+}
+
+const DIMENSION_COLORS: Record<string, string> = {
+  EI: '#6366f1',
+  SN: '#8b5cf6',
+  TF: '#ec4899',
+  JP: '#14b8a6',
+  AT: '#f59e0b',
+  AO: '#10b981',
+  HC: '#f43f5e',
+}
+
 export default function TestPage() {
   const navigate = useNavigate()
+  const [mode] = useState<'16' | '64'>(() => {
+    try {
+      return localStorage.getItem(MODE_STORAGE_KEY) === '16' ? '16' : '64'
+    } catch {
+      return '64'
+    }
+  })
+
+  const questions = useMemo(
+    () => (mode === '64' ? [...baseQuestions, ...extraQuestions64] : baseQuestions),
+    [mode]
+  )
+
   const [currentIndex, setCurrentIndex] = useState(0)
   const [answers, setAnswers] = useState<Record<number, number>>(() => {
     try {
@@ -23,15 +58,33 @@ export default function TestPage() {
   const [direction, setDirection] = useState<'next' | 'prev'>('next')
 
   const total = questions.length
-  const question = questions[currentIndex]
-  const progress = Object.keys(answers).length / total
+  const safeIndex = Math.min(currentIndex, total - 1)
+  const question = questions[safeIndex]
+  const answeredCount = questions.filter((q) => answers[q.id] !== undefined).length
+  const progress = answeredCount / total
 
-  // Persist answers
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(answers))
   }, [answers])
 
-  // Keyboard shortcuts
+  const handleAnswer = useCallback(
+    (value: number) => {
+      if (animating) return
+      setAnswers((prev) => ({ ...prev, [question.id]: value }))
+      if (safeIndex < total - 1) {
+        setDirection('next')
+        setAnimating(true)
+        setTimeout(() => {
+          setCurrentIndex((i) => Math.min(i + 1, total - 1))
+          setAnimating(false)
+        }, 300)
+      } else {
+        navigate('/result')
+      }
+    },
+    [animating, safeIndex, total, question.id, navigate]
+  )
+
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const key = parseInt(e.key)
@@ -41,33 +94,14 @@ export default function TestPage() {
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  })
-
-  const handleAnswer = useCallback(
-    (value: number) => {
-      if (animating) return
-      setAnswers((prev) => ({ ...prev, [question.id]: value }))
-      if (currentIndex < total - 1) {
-        setDirection('next')
-        setAnimating(true)
-        setTimeout(() => {
-          setCurrentIndex((i) => i + 1)
-          setAnimating(false)
-        }, 300)
-      } else {
-        // All questions answered
-        navigate('/result')
-      }
-    },
-    [animating, currentIndex, total, question.id, navigate]
-  )
+  }, [handleAnswer])
 
   const goBack = () => {
-    if (currentIndex > 0 && !animating) {
+    if (safeIndex > 0 && !animating) {
       setDirection('prev')
       setAnimating(true)
       setTimeout(() => {
-        setCurrentIndex((i) => i - 1)
+        setCurrentIndex((i) => Math.max(0, i - 1))
         setAnimating(false)
       }, 300)
     }
@@ -84,13 +118,7 @@ export default function TestPage() {
     navigate('/result')
   }
 
-  const dimensionColors: Record<string, string> = {
-    EI: '#6366f1',
-    SN: '#8b5cf6',
-    TF: '#ec4899',
-    JP: '#14b8a6',
-    AT: '#f59e0b',
-  }
+  const currentColor = DIMENSION_COLORS[question.dimension] || '#6366f1'
 
   return (
     <div className="min-h-screen relative overflow-hidden flex flex-col">
@@ -102,18 +130,23 @@ export default function TestPage() {
         <div className="flex items-center justify-between mb-6">
           <button
             onClick={goBack}
-            disabled={currentIndex === 0}
+            disabled={safeIndex === 0}
             className="flex items-center gap-1 text-sm text-gray-400 hover:text-white disabled:opacity-30 transition-colors"
           >
             <ChevronLeft className="w-4 h-4" />
             上一题
           </button>
-          <span className="text-sm text-gray-400 font-mono">
-            {currentIndex + 1} / {total}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] px-2 py-0.5 rounded-full bg-white/8 text-gray-300 border border-white/10">
+              {mode === '64' ? '新版 64 型' : '经典 16 型'}
+            </span>
+            <span className="text-sm text-gray-400 font-mono">
+              {safeIndex + 1} / {total}
+            </span>
+          </div>
           <button
             onClick={handleDebugFill}
-            className="flex items-center gap-1 text-xs text-gray-600 hover:text-gray-400 transition-colors px-2 py-1 rounded-lg hover:bg-white/5"
+            className="flex items-center gap-1 text-xs text-gray-500 hover:text-gray-300 transition-colors px-2 py-1 rounded-lg hover:bg-white/5"
             title="调试用：随机填写所有答案"
           >
             <SkipForward className="w-3 h-3" />
@@ -127,7 +160,7 @@ export default function TestPage() {
             className="h-full rounded-full transition-all duration-500 ease-out"
             style={{
               width: `${progress * 100}%`,
-              background: `linear-gradient(90deg, ${dimensionColors[question.dimension]}, ${dimensionColors[question.dimension]}cc)`,
+              background: `linear-gradient(90deg, ${currentColor}, ${currentColor}cc)`,
             }}
           />
         </div>
@@ -138,20 +171,12 @@ export default function TestPage() {
           <div
             className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium mb-6"
             style={{
-              backgroundColor: dimensionColors[question.dimension] + '20',
-              color: dimensionColors[question.dimension],
+              backgroundColor: currentColor + '20',
+              color: currentColor,
             }}
           >
             <Zap className="w-3 h-3" />
-            {question.dimension === 'EI'
-              ? '外向 / 内向'
-              : question.dimension === 'SN'
-                ? '直觉 / 实感'
-                : question.dimension === 'TF'
-                  ? '理智 / 情感'
-                  : question.dimension === 'JP'
-                    ? '计划 / 展望'
-                    : '坚决 / 动荡'}
+            {DIMENSION_LABELS[question.dimension] || question.dimension}
           </div>
 
           {/* Question Text */}
@@ -185,8 +210,8 @@ export default function TestPage() {
                   style={
                     isSelected
                       ? {
-                          backgroundColor: dimensionColors[question.dimension],
-                          boxShadow: `0 0 20px ${dimensionColors[question.dimension]}40`,
+                          backgroundColor: currentColor,
+                          boxShadow: `0 0 20px ${currentColor}40`,
                         }
                       : undefined
                   }

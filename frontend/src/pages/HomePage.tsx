@@ -1,5 +1,8 @@
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Brain, Sparkles, Users, Shield, Compass, ArrowRight, Zap } from 'lucide-react'
+
+const MODE_STORAGE_KEY = 'mbti_mode'
 
 const camps = [
   {
@@ -38,6 +41,32 @@ const camps = [
 
 export default function HomePage() {
   const navigate = useNavigate()
+  const [mode, setMode] = useState<'16' | '64'>(() => {
+    try {
+      const saved = localStorage.getItem(MODE_STORAGE_KEY)
+      return saved === '16' ? '16' : '64'
+    } catch {
+      return '64'
+    }
+  })
+
+  const handleModeChange = (next: '16' | '64') => {
+    setMode(next)
+    try {
+      localStorage.setItem(MODE_STORAGE_KEY, next)
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  const handleStart = () => {
+    try {
+      localStorage.setItem(MODE_STORAGE_KEY, mode)
+    } catch {
+      // ignore storage errors
+    }
+    navigate('/test')
+  }
 
   return (
     <div className="min-h-screen relative overflow-hidden">
@@ -65,12 +94,46 @@ export default function HomePage() {
           <p className="text-lg md:text-xl text-gray-400 max-w-2xl mx-auto mb-4 leading-relaxed">
             探索你的 16 型人格密码，解锁认知功能图谱
           </p>
-          <p className="text-sm text-gray-500 max-w-xl mx-auto mb-12">
-            包含 A/T 人格亚型分析 · AI 个性化深度解读 · 荣格八维认知雷达图
+          <p className="text-sm text-gray-500 max-w-xl mx-auto mb-8">
+            支持经典 16 型与新版 64 型切换 · 荣格八维认知雷达图 · 16×16 人格匹配图谱
           </p>
 
+          {/* Segmented Control: 16 vs 64 Mode */}
+          <div className="flex flex-col items-center mb-8">
+            <div className="inline-flex p-1.5 rounded-full bg-white/6 border border-white/12 backdrop-blur-xl shadow-lg">
+              <button
+                type="button"
+                onClick={() => handleModeChange('16')}
+                className={`px-5 py-2 rounded-full text-sm font-medium transition-all duration-200 ${
+                  mode === '16'
+                    ? 'bg-white/15 text-white shadow-sm'
+                    : 'text-gray-400 hover:text-gray-200'
+                }`}
+              >
+                经典 16 型
+              </button>
+              <button
+                type="button"
+                onClick={() => handleModeChange('64')}
+                className={`px-5 py-2 rounded-full text-sm font-medium transition-all duration-200 flex items-center gap-1.5 ${
+                  mode === '64'
+                    ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-md shadow-indigo-500/25'
+                    : 'text-gray-400 hover:text-gray-200'
+                }`}
+              >
+                <span>新版 64 型</span>
+                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-white/20 text-white leading-none">
+                  推荐
+                </span>
+              </button>
+            </div>
+            <p className="text-xs text-gray-500 mt-3 tracking-wide">
+              A果断 / O纠结 · H温暖 / C高冷
+            </p>
+          </div>
+
           <button
-            onClick={() => navigate('/test')}
+            onClick={handleStart}
             className="group inline-flex items-center gap-3 px-10 py-4 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 rounded-full text-lg font-semibold transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-indigo-500/25 active:scale-95"
           >
             <Zap className="w-5 h-5" />

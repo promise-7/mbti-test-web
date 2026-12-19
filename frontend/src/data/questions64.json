@@ -1,0 +1,14 @@
+[
+  {"id":51,"text":"遇到重要决定时，我能迅速拍板并立刻行动，极少事后反复纠结。","dimension":"AO","direction":1},
+  {"id":52,"text":"哪怕结果存在不确定性，我依然相信自己有能力妥善应对。","dimension":"AO","direction":1},
+  {"id":53,"text":"发完一条重要消息或做完发言后，我经常反复回想刚才是不是说错了什么。","dimension":"AO","direction":-1},
+  {"id":54,"text":"面对两个差不多的选项时，我常常犹豫很久，害怕选错后后悔。","dimension":"AO","direction":-1},
+  {"id":55,"text":"一旦事情有了结论，我就立刻翻篇向前看，不会陷入长期内耗。","dimension":"AO","direction":1},
+  {"id":56,"text":"在别人还没明确表态前，我容易往坏的方向猜测并提前焦虑。","dimension":"AO","direction":-1},
+  {"id":57,"text":"与人初见时，我习惯用微笑、主动破冰等方式让对方感到轻松温暖。","dimension":"HC","direction":1},
+  {"id":58,"text":"我觉得保持适当的距离感和礼貌的冷静，比过分热情更让人舒服。","dimension":"HC","direction":-1},
+  {"id":59,"text":"身边朋友遇到困难时，我会自然地流露出关心并主动提供情感支持。","dimension":"HC","direction":1},
+  {"id":60,"text":"除非关系特别熟络，否则我不太习惯在社交中展露热情或脆弱的一面。","dimension":"HC","direction":-1},
+  {"id":61,"text":"人们通常觉得我亲切好相处，很容易向我敞开心扉。","dimension":"HC","direction":1},
+  {"id":62,"text":"比起热络地打成一片，我更享受带着一点清冷感的独立气场。","dimension":"HC","direction":-1}
+]
