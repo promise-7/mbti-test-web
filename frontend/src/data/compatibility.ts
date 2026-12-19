@@ -1,15 +1,29 @@
 import personalities from './personalities.json'
 import type { AOPole, HCPole } from './subtypeReports'
 
+export interface CompatibilitySubScores {
+  romance: number
+  communication: number
+  work: number
+}
+
+export interface CompatibilityAdvice {
+  forMe: string
+  forTarget: string
+  goldenQuote: string
+}
+
 export interface CompatibilityResult {
   targetCode: string
   targetName: string
   campColor: string
   score: number
+  subScores: CompatibilitySubScores
   label: '灵魂伴侣' | '黄金搭档' | '互补挚友' | '镜像同频' | '思维碰撞' | '磨合挑战'
-  highlights: string
-  friction: string
-  advice: string
+  oneLiner: string
+  highlights: string[]
+  frictions: string[]
+  advice: CompatibilityAdvice
   subtypeTip?: string
 }
 
@@ -23,6 +37,28 @@ interface PersonalityLite {
 
 const pList = personalities as PersonalityLite[]
 
+const FN_SHORT: Record<string, string> = {
+  Ni: 'Ni 深层洞察',
+  Ne: 'Ne 发散脑洞',
+  Si: 'Si 经验沉淀',
+  Se: 'Se 临场感知',
+  Ti: 'Ti 严密逻辑',
+  Te: 'Te 目标执行',
+  Fi: 'Fi 内在价值',
+  Fe: 'Fe 情感共鸣',
+}
+
+const FN_ROLE: Record<string, string> = {
+  Ni: '提前看穿趋势与终局',
+  Ne: '源源不断地撕开新缺口、提供意外灵感',
+  Si: '把控细节、记住经验并稳稳守住底盘',
+  Se: '在当下迅速反应、直接出手解决眼前问题',
+  Ti: '拆解底层原理、找出逻辑漏洞',
+  Te: '立规矩、排进度、用结果说话',
+  Fi: '守住真诚底线与内心认同感',
+  Fe: '照顾氛围温度、把所有人凝聚在一起',
+}
+
 function oppositeAttitude(fn: string): string {
   const base = fn[0]
   const att = fn[1] === 'i' ? 'e' : 'i'
@@ -33,6 +69,10 @@ function getBaseFn(fn: string): string {
   return fn[0]
 }
 
+function clamp(v: number, min = 38, max = 98): number {
+  return Math.max(min, Math.min(max, Math.round(v)))
+}
+
 function computeScore(a: PersonalityLite, b: PersonalityLite): number {
   if (a.code === b.code) return 86
 
@@ -41,28 +81,17 @@ function computeScore(a: PersonalityLite, b: PersonalityLite): number {
 
   let score = 62
 
-  // 1. Classic Jungian golden pair: opposite attitude on dom & aux (e.g., Ni-Te & Ne-Ti, or Ni-Fe & Ne-Fi)
   if (b1 === oppositeAttitude(a1) && b2 === oppositeAttitude(a2)) score += 30
-  // 2. Pedagogic / dual match: my dom matches their aux opposite or same
   if (b1 === oppositeAttitude(a2) && b2 === oppositeAttitude(a1)) score += 26
-  // 3. Same dom & aux (mirror/kindred)
   if (b1 === a1 && b2 === a2) score += 20
   if (b1 === a2 && b2 === a1) score += 22
 
-  // 4. Shared middle axis (same perceiving or judging preference)
-  if (a.code[1] === b.code[1]) score += 9 // Both N or both S
-  if (a.code[2] === b.code[2]) score += 5 // Both T or both F
-
-  // 5. E/I balance bonus
+  if (a.code[1] === b.code[1]) score += 9
+  if (a.code[2] === b.code[2]) score += 5
   if (a.code[0] !== b.code[0]) score += 7
-
-  // 6. J/P dynamic: same N + opposite J/P often forms classic spark
   if (a.code[1] === 'N' && b.code[1] === 'N' && a.code[3] !== b.code[3]) score += 8
-
-  // 7. Same base function in dom/aux alignment
   if (getBaseFn(a1) === getBaseFn(b2) || getBaseFn(a2) === getBaseFn(b1)) score += 4
 
-  // 8. Tension penalty: conflicting dominant/inferior or completely opposite axes
   const diffCount =
     (a.code[0] !== b.code[0] ? 1 : 0) +
     (a.code[1] !== b.code[1] ? 1 : 0) +
@@ -74,11 +103,38 @@ function computeScore(a: PersonalityLite, b: PersonalityLite): number {
   if (a3 === b1 && a1 === b3) score -= 3
   if (diffCount === 4) score -= 8
 
-  // Deterministic tiny variance so rankings feel crisp and varied
   const hash = (a.code.charCodeAt(0) + b.code.charCodeAt(1) + b.code.charCodeAt(2) * 2 + b.code.charCodeAt(3)) % 5
   score += hash - 2
 
-  return Math.max(38, Math.min(97, Math.round(score)))
+  return clamp(score, 38, 97)
+}
+
+function computeSubScores(a: PersonalityLite, b: PersonalityLite, total: number): CompatibilitySubScores {
+  if (a.code === b.code) {
+    return { romance: 82, communication: 92, work: 78 }
+  }
+  const sameSN = a.code[1] === b.code[1]
+  const sameTF = a.code[2] === b.code[2]
+  const diffEI = a.code[0] !== b.code[0]
+  const diffJP = a.code[3] !== b.code[3]
+
+  const romance = clamp(
+    total + (diffEI ? 5 : -2) + (sameSN ? 4 : -6) + (a.code[2] !== b.code[2] && sameSN ? 4 : 0),
+    36,
+    98
+  )
+  const communication = clamp(
+    total + (sameSN ? 8 : -9) + (sameTF ? 6 : -5) + (a.code[0] === b.code[0] ? 2 : 0),
+    34,
+    98
+  )
+  const work = clamp(
+    total + (diffJP ? 5 : 2) + (sameTF ? 5 : -2) + (a.code[1] !== b.code[1] ? 4 : 0),
+    40,
+    98
+  )
+
+  return { romance, communication, work }
 }
 
 function getRelationLabel(
@@ -94,69 +150,153 @@ function getRelationLabel(
   return '磨合挑战'
 }
 
-function getHighlights(a: PersonalityLite, b: PersonalityLite, label: CompatibilityResult['label']): string {
+function getOneLiner(
+  a: PersonalityLite,
+  b: PersonalityLite,
+  label: CompatibilityResult['label']
+): string {
   if (a.code === b.code) {
-    return `同为 ${a.name_cn}（${a.code}），你们无需过多解释就能秒懂彼此的笑点、底层逻辑与生活节奏，默契感与安全感极高。`
+    return `像照镜子一样默契：一个眼神就知道对方在想什么，但也很容易同时踩进同一个盲区。`
   }
   if (label === '灵魂伴侣') {
-    return `${a.code}（${a.name_cn}）与 ${b.code}（${b.name_cn}）在核心认知功能上高度互补却又频率一致：一方提供灵感与方向，一方提供承托与深度，常常产生“终于遇到懂我的人”的强烈共振。`
+    return `一个负责在暗处点燃星火与方向，一个负责把这束光稳稳接住并照进现实。`
   }
   if (label === '黄金搭档') {
-    return `你们拥有相似的价值底座与互补的行动风格。${a.name_cn}擅长的盲区往往正是${b.name_cn}的舒适区，无论学习合作、创业搭档还是长期相处都非常省力高效。`
+    return `你的短板刚好撞在对方的舒适区里——不需要费力磨合，背靠背就能打赢硬仗。`
+  }
+  if (a.code[1] !== b.code[1] && a.code[3] !== b.code[3]) {
+    return `一个负责掀翻屋顶找突破口，一个负责在底下默默把地基焊死。`
+  }
+  if (a.code[2] !== b.code[2]) {
+    return `理智与温度的拉锯战：一个忙着解决眼前的题，一个忙着接住彼此的心。`
   }
   if (label === '互补挚友') {
-    return `彼此既能找到共同话题，又能为对方打开全新的观察视角。你们在一起不容易觉得枯燥，能够在相互欣赏中稳定成长。`
+    return `频率相近却风景各异，聊天从不冷场，相处越久越觉得对方是个宝藏。`
   }
-  if (label === '思维碰撞') {
-    return `你们看问题的切入点颇具差异：一方更偏重当下或逻辑，一方更关注可能或感受。这种反差在头脑风暴或打破信息茧房时往往能激发出意外惊喜。`
-  }
-  return `虽然初期容易觉得彼此“不在一个频道”，但对方身上恰好藏着你最稀缺的能力拼图。一旦跨越磨合期，彼此能带来极强的成长突破。`
+  return `看似来自两个星球，但只要跨过最初的鸡同鸭讲，对方手里正握着你最缺的那块拼图。`
 }
 
-function getFriction(a: PersonalityLite, b: PersonalityLite): string {
-  const parts: string[] = []
-  if (a.code[1] !== b.code[1]) {
-    parts.push('一个关注宏观趋势与抽象可能，一个看重具体事实与眼下细节，容易觉得对方“太飘”或“太碎”')
-  }
-  if (a.code[2] !== b.code[2]) {
-    parts.push('面对分歧时，一个习惯直接摆道理讲效率，一个更在意态度温度与情绪感受，容易引发沟通错位')
-  }
-  if (a.code[3] !== b.code[3]) {
-    parts.push('在节奏上容易出现“提前定好计划”与“随性临场发挥”的拉扯，需要对齐关键时间节点')
-  }
-  if (a.code[0] !== b.code[0] && parts.length === 0) {
-    parts.push('社交充电方式不同：一方靠外出互动回血，一方靠安静独处恢复能量，周末安排需要互相体谅')
-  }
-  if (parts.length === 0) {
-    parts.push('因为太过相似，遇到共同盲点（例如拖延、内耗或固执）时容易互相强化而非及时刹车')
-  }
-  return parts.join('；') + '。'
-}
+function getHighlights(a: PersonalityLite, b: PersonalityLite): string[] {
+  const aDom = a.cognitiveStack[0]
+  const bDom = b.cognitiveStack[0]
 
-function getAdvice(a: PersonalityLite, b: PersonalityLite, label: CompatibilityResult['label']): string {
   if (a.code === b.code) {
-    return '善用这份难得的默契，同时刻意引入一些外部视角或共同挑战新习惯，避免两个人都陷在舒适区里。'
+    return [
+      `日常相处：同为 ${a.name_cn}（${a.code}），作息、笑点与沟通密度几乎不用刻意迁就，相处起来极度省电。`,
+      `面对危机：双方共享 ${FN_SHORT[aDom]} 思维路径，遇到突发状况时不用废话解释背景，能迅速对齐判断。`,
+      `情感支持：最懂对方“嘴上不说但心里其实很在意”的隐秘角落，能给出最不油腻、最精准的安慰。`,
+    ]
   }
-  if (label === '磨合挑战' || label === '思维碰撞') {
-    return `把彼此的差异当成“分工优势”而非“挑错理由”：沟通时先复述确认对方的核心诉求，再各自发挥${a.code}与${b.code}的长板。`
+
+  const daily =
+    a.code[0] !== b.code[0]
+      ? `日常相处：${a.code} 与 ${b.code} 形成天然的能量互补——一方负责打开局面、带出新鲜体验，一方负责沉淀节奏、守住舒适边界。`
+      : `日常相处：你们拥有相近的社交电量消耗节奏，无论是热络聚会还是安静待着，都很容易达成默契而不觉得勉强。`
+
+  const crisis = `面对危机：当 ${a.code} 发挥 ${FN_SHORT[aDom]}（${FN_ROLE[aDom]}）时，${b.code} 会用 ${FN_SHORT[bDom]}（${FN_ROLE[bDom]}）补齐另一半视角，避免团队/关系陷入单一死胡同。`
+
+  const support =
+    a.code[2] !== b.code[2]
+      ? `情感支持：偏理性的一方帮对方把混乱情绪拆解成可执行的小步，偏感性的一方提醒对方“你不必时刻像机器一样坚硬”。`
+      : `情感支持：你们的底层评判标准高度一致，不会出现“我跟你讲道理你嫌我冷漠”或“我跟你聊感受你嫌我矫情”的尴尬错位。`
+
+  return [daily, crisis, support]
+}
+
+function getFrictions(a: PersonalityLite, b: PersonalityLite): string[] {
+  const items: string[] = []
+
+  if (a.code === b.code) {
+    return [
+      `【共同盲区叠加】因为太像，遇到彼此都懒得处理的事（比如拖延、冷战或死磕完美）时，容易双双摆烂或一起陷入内耗。内心OS：“算了，我懂你也不想动。”`,
+      `【缺乏外部刹车】当两个人同时得出一个偏激判断时，没人能站在对立面拉住彼此，容易把小偏差放大。`,
+    ]
   }
+
+  if (a.code[1] !== b.code[1]) {
+    items.push(
+      `【话题频道错位】聊天时一方在讨论十年后的趋势和哲学隐喻，一方只关心“今晚吃什么、明天预算多少”。内心OS：“他怎么这么不着边际？” vs “他怎么永远只看眼前这一点？”`
+    )
+  }
+
   if (a.code[2] !== b.code[2]) {
-    return '先处理心情再处理事情：偏理性的一方多加一句肯定与安抚，偏感性的一方直接说出自己最核心的诉求，默契会直线上升。'
+    items.push(
+      `【吵架剧本 · 逻辑 vs 情绪】一方遇到矛盾立刻复盘对错、列解决方案，另一方其实只想要一句态度软化的拥抱。内心OS：“我明明在帮你解决问题，你为什么生气？” vs “你只在乎赢道理，根本不在乎我委屈！”`
+    )
   }
-  return '保持定期的深度交流与彼此独立的充电空间，把关键节点提前对齐，你们的关系会随着时间越处越稳。'
+
+  if (a.code[3] !== b.code[3]) {
+    items.push(
+      `【旅行/项目节奏拉扯】一方提前两周做好精确到分钟的表格，另一方觉得“到了再说才有惊喜”。内心OS：“没规划简直太不靠谱了！” vs “管太宽了，我感觉自己快窒息了！”`
+    )
+  }
+
+  if (a.code[0] !== b.code[0] && items.length < 2) {
+    items.push(
+      `【周末充电冲突】忙完一周后，一方渴望约朋友出门聚会回血，一方只想锁上门安静躺平。内心OS：“他是不是不想陪我？” vs “我真的需要一点完全没人说话的时间。”`
+    )
+  }
+
+  if (items.length < 2) {
+    items.push(
+      `【隐性期待落差】彼此都默认对方应该懂自己的表达方式，结果一个用行动表达关心、一个用语言等待回应，很容易错过对方的善意信号。`
+    )
+  }
+
+  return items.slice(0, 3)
+}
+
+function getAdvice(a: PersonalityLite, b: PersonalityLite): CompatibilityAdvice {
+  if (a.code === b.code) {
+    return {
+      forMe: `主动把“分工”说在前面，不要默认 ${b.code} 会永远和你一样状态在线，遇到共同盲点时轮流充当“闹钟”。`,
+      forTarget: `在意见完全一致时，刻意多问一句“如果我们换个相反的立场看，会漏掉什么？”，防止同频变盲区。`,
+      goldenQuote: `“我们太像了，这件事我先认领一半，另一半咱们定个死线一起搞定。”`,
+    }
+  }
+
+  const forMe =
+    a.code[2] === 'T' && b.code[2] === 'F'
+      ? `讨论分歧时先花 30 秒确认对方感受，再亮出你的逻辑方案，你的建议会被更容易听进去。`
+      : a.code[3] === 'J' && b.code[3] === 'P'
+        ? `只锁定最关键的 1~2 个截止节点，把中间过程的发挥空间留给对方，你会省心很多。`
+        : a.code[1] === 'N' && b.code[1] === 'S'
+          ? `分享宏观想法时顺手补一个具体例子或下一步动作，对方会立刻从“观望”变成你的得力拍档。`
+          : `直接把你需要对方配合的重点用简短句子说清楚，别让对方反复猜你的真实意图。`
+
+  const forTarget =
+    b.code[2] === 'T' && a.code[2] === 'F'
+      ? `别急着用冷冰冰的对错把话聊死，一句“我懂你现在挺累的”比十条分析报告更管用。`
+      : b.code[3] === 'J' && a.code[3] === 'P'
+        ? `减少临时督促和反复追问，把你的期待提前写下来，尊重对方完成任务的个人节奏。`
+        : b.code[1] === 'N' && a.code[1] === 'S'
+          ? `给对方留一点落地细节的验证时间，别把务实的确认误解成“不支持你的梦想”。`
+          : `在 ${a.code} 沉默充电时别过度解读为冷战，给彼此留出喘息空间反而更亲近。`
+
+  const goldenQuote =
+    a.code[2] !== b.code[2]
+      ? `“我先听你说完你现在的感受，等我们情绪都稳一点，再一起想怎么解决。”`
+      : a.code[3] !== b.code[3]
+        ? `“这件事的核心时间点是周五前，中间你怎么安排我完全信任你。”`
+        : `“我们看问题的角度不太一样，正好各说各的理由，凑一块看看最优解。”`
+
+  return { forMe, forTarget, goldenQuote }
 }
 
 function getSubtypeTip(ao?: AOPole, hc?: HCPole): string | undefined {
   if (!ao || !hc) return undefined
-  const aoText =
+
+  const aoBlock =
     ao === 'A'
-      ? '你是果断的 A 型，与容易纠结的 O 型伙伴相处时，不妨多分享你的判断锚点并给对方一点决定时间；'
-      : '你是思虑周全的 O 型，与果断的 A 型搭档时可多借力对方的行动力建议，减少独自反复权衡；'
-  const hcText =
+      ? `你属于【A 果断型】：遇到 O 纠结型伙伴时，对方反复权衡不是不信任你，而是害怕出错——给对方一个“可回退的保底方案”，TA 会更快跟上你的节奏。`
+      : `你属于【O 纠结型】：遇到 A 果断型搭档时，不必为自己的犹豫愧疚，反而可以把“我担心的风险点”直接交给 TA 一起拍板，瞬间省掉一半内耗。`
+
+  const hcBlock =
     hc === 'H'
-      ? '同时你偏温暖型（H），面对高冷型（C）伙伴时不必把对方的克制解读为冷淡，留出一点空间反而更舒服。'
-      : '同时你偏高冷型（C），面对温暖型（H）伙伴时记得偶尔回应一句明确的肯定，对方的安全感会立刻拉满。'
-  return aoText + hcText
+      ? `同时你偏向【H 温暖型】：面对 C 高冷型伙伴时，别把对方的克制、简短回复误读为冷漠，尊重彼此边界后你会发现 TA 其实很靠谱长情。`
+      : `同时你偏向【C 高冷型】：面对 H 温暖型伙伴时，哪怕只是回一句具体的肯定或表情，都能让对方瞬间吃下定心丸，相处轻松度翻倍。`
+
+  return `${aoBlock}\n${hcBlock}`
 }
 
 export function getCompatibilityList(
@@ -179,10 +319,12 @@ export function getCompatibilityList(
         targetName: target.name_cn,
         campColor: target.campColor,
         score,
+        subScores: computeSubScores(me, target, score),
         label,
-        highlights: getHighlights(me, target, label),
-        friction: getFriction(me, target),
-        advice: getAdvice(me, target, label),
+        oneLiner: getOneLiner(me, target, label),
+        highlights: getHighlights(me, target),
+        frictions: getFrictions(me, target),
+        advice: getAdvice(me, target),
         subtypeTip,
       }
     })

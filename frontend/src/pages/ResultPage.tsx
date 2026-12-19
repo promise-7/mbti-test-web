@@ -975,7 +975,7 @@ export default function ResultPage() {
           onClick={() => setSelectedMatch(null)}
         >
           <div
-            className="glass-strong w-full max-w-lg p-6 md:p-7 relative shadow-2xl border border-white/15 space-y-5 max-h-[90vh] overflow-y-auto"
+            className="glass-strong w-full max-w-xl p-6 md:p-8 relative shadow-2xl border border-white/15 space-y-5 max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -987,9 +987,14 @@ export default function ResultPage() {
               <X className="w-5 h-5" />
             </button>
 
+            {/* Header: Dual Avatars + One-Liner */}
             <div className="text-center">
-              <span className={`inline-block text-xs px-3 py-1 rounded-full border mb-3 ${getScoreBadgeClass(selectedMatch.score)}`}>
-                {selectedMatch.label} · 契合度 {selectedMatch.score}%
+              <span
+                className={`inline-block text-xs px-3 py-1 rounded-full border mb-3 ${getScoreBadgeClass(
+                  selectedMatch.score
+                )}`}
+              >
+                {selectedMatch.label} · 综合契合度 {selectedMatch.score}%
               </span>
 
               <div className="flex items-center justify-center gap-6 my-3">
@@ -1007,7 +1012,9 @@ export default function ResultPage() {
 
                 <div className="flex flex-col items-center gap-1">
                   <Heart className="w-6 h-6 text-rose-400" />
-                  <span className="font-mono text-lg font-extrabold text-white">{selectedMatch.score}%</span>
+                  <span className="font-mono text-xl font-extrabold text-white">
+                    {selectedMatch.score}%
+                  </span>
                 </div>
 
                 <div className="flex flex-col items-center">
@@ -1023,38 +1030,101 @@ export default function ResultPage() {
                 </div>
               </div>
 
-              {/* Gauge Bar */}
-              <div className="w-full h-2.5 bg-white/10 rounded-full overflow-hidden mt-3">
-                <div
-                  className="h-full rounded-full transition-all duration-500"
-                  style={{
-                    width: `${selectedMatch.score}%`,
-                    background: `linear-gradient(90deg, ${campColor}, ${selectedMatch.campColor})`,
-                  }}
-                />
+              <p className="text-xs md:text-sm italic text-gray-200 bg-white/[0.04] border border-white/10 rounded-xl px-4 py-2.5 leading-relaxed mt-3">
+                💞「{selectedMatch.oneLiner}」
+              </p>
+
+              {/* 3 Sub-score Bars */}
+              <div className="grid grid-cols-1 gap-2.5 mt-4 text-left bg-white/[0.03] border border-white/8 rounded-xl p-4">
+                {[
+                  { label: '恋爱 / 情感契合度', value: selectedMatch.subScores.romance, color: '#f43f5e' },
+                  { label: '日常沟通顺畅度', value: selectedMatch.subScores.communication, color: '#38bdf8' },
+                  { label: '工作 / 学业搭档度', value: selectedMatch.subScores.work, color: '#10b981' },
+                ].map((bar) => (
+                  <div key={bar.label} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-gray-300">{bar.label}</span>
+                      <span className="font-mono font-bold text-white">{bar.value}%</span>
+                    </div>
+                    <div className="h-2 w-full bg-white/10 rounded-full overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-all duration-500"
+                        style={{ width: `${bar.value}%`, backgroundColor: bar.color }}
+                      />
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
 
-            <div className="space-y-3 text-sm">
-              <div className="p-4 rounded-xl bg-emerald-500/8 border border-emerald-500/20">
-                <div className="font-bold text-emerald-300 mb-1">相处亮点（优势）</div>
-                <p className="text-gray-200 leading-relaxed text-xs md:text-sm">{selectedMatch.highlights}</p>
+            {/* Deep Sections */}
+            <div className="space-y-4 text-sm">
+              {/* Highlights */}
+              <div className="p-4 rounded-xl bg-emerald-500/8 border border-emerald-500/20 space-y-2.5">
+                <div className="font-bold text-emerald-300 flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4" />
+                  <span>相处亮点</span>
+                </div>
+                <ul className="space-y-2 text-xs md:text-sm text-gray-200 leading-relaxed">
+                  {selectedMatch.highlights.map((h, i) => (
+                    <li key={i} className="flex items-start gap-2">
+                      <span className="text-emerald-400 mt-1 shrink-0">•</span>
+                      <span>{h}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
 
-              <div className="p-4 rounded-xl bg-amber-500/8 border border-amber-500/20">
-                <div className="font-bold text-amber-300 mb-1">潜在摩擦（雷区）</div>
-                <p className="text-gray-200 leading-relaxed text-xs md:text-sm">{selectedMatch.friction}</p>
+              {/* Frictions */}
+              <div className="p-4 rounded-xl bg-amber-500/8 border border-amber-500/20 space-y-2.5">
+                <div className="font-bold text-amber-300 flex items-center gap-1.5">
+                  <AlertTriangle className="w-4 h-4" />
+                  <span>潜在摩擦与典型吵架剧本</span>
+                </div>
+                <ul className="space-y-2.5 text-xs md:text-sm text-gray-200 leading-relaxed">
+                  {selectedMatch.frictions.map((f, i) => (
+                    <li key={i} className="flex items-start gap-2">
+                      <span className="text-amber-400 mt-1 shrink-0">•</span>
+                      <span>{f}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
 
-              <div className="p-4 rounded-xl bg-white/6 border border-white/12">
-                <div className="font-bold text-white mb-1">关系升级建议（攻略）</div>
-                <p className="text-gray-200 leading-relaxed text-xs md:text-sm">{selectedMatch.advice}</p>
+              {/* Advice */}
+              <div className="p-4 rounded-xl bg-white/6 border border-white/12 space-y-3">
+                <div className="font-bold text-white flex items-center gap-1.5">
+                  <Sliders className="w-4 h-4" style={{ color: campColor }} />
+                  <span>关系升级攻略</span>
+                </div>
+                <div className="space-y-2 text-xs md:text-sm text-gray-200 leading-relaxed">
+                  <p>
+                    <strong className="text-white">给 {fullType} 的建议：</strong>
+                    {selectedMatch.advice.forMe}
+                  </p>
+                  <p>
+                    <strong className="text-white">给 {selectedMatch.targetCode} 的建议：</strong>
+                    {selectedMatch.advice.forTarget}
+                  </p>
+                </div>
+                <div className="p-3 rounded-lg bg-white/[0.05] border-l-2 text-xs md:text-sm text-gray-200 leading-relaxed" style={{ borderColor: campColor }}>
+                  <span className="font-semibold text-white">💬 沟通避坑金句：</span>
+                  {selectedMatch.advice.goldenQuote}
+                </div>
               </div>
 
+              {/* 64-type Subtype Tip */}
               {selectedMatch.subtypeTip && (
-                <div className="p-4 rounded-xl bg-indigo-500/10 border border-indigo-500/25">
-                  <div className="font-bold text-indigo-300 mb-1">64 型子维度相处小贴士</div>
-                  <p className="text-gray-200 leading-relaxed text-xs md:text-sm">{selectedMatch.subtypeTip}</p>
+                <div className="p-4 rounded-xl bg-indigo-500/10 border border-indigo-500/25 space-y-2">
+                  <div className="font-bold text-indigo-300 flex items-center gap-1.5">
+                    <Layers className="w-4 h-4" />
+                    <span>64 型子维度互动补丁</span>
+                  </div>
+                  {selectedMatch.subtypeTip.split('\n').map((line, i) => (
+                    <p key={i} className="text-gray-200 leading-relaxed text-xs md:text-sm">
+                      {line}
+                    </p>
+                  ))}
                 </div>
               )}
             </div>
