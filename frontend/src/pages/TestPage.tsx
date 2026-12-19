@@ -8,7 +8,15 @@ const STORAGE_KEY = 'mbti_answers'
 const MODE_STORAGE_KEY = 'mbti_mode'
 const SCALE_LABELS = ['非常同意', '同意', '略微同意', '中立', '略微不同意', '不同意', '非常不同意']
 const SCALE_VALUES = [3, 2, 1, 0, -1, -2, -3]
-const SCALE_SIZES = ['w-14 h-14', 'w-12 h-12', 'w-10 h-10', 'w-9 h-9', 'w-10 h-10', 'w-12 h-12', 'w-14 h-14']
+const SCALE_SIZES = [
+  'w-11 h-11 sm:w-14 sm:h-14',
+  'w-9 h-9 sm:w-12 sm:h-12',
+  'w-8 h-8 sm:w-10 sm:h-10',
+  'w-7 h-7 sm:w-9 sm:h-9',
+  'w-8 h-8 sm:w-10 sm:h-10',
+  'w-9 h-9 sm:w-12 sm:h-12',
+  'w-11 h-11 sm:w-14 sm:h-14',
+]
 
 const DIMENSION_LABELS: Record<string, string> = {
   EI: '外向 / 内向',
@@ -28,6 +36,51 @@ const DIMENSION_COLORS: Record<string, string> = {
   AT: '#f59e0b',
   AO: '#10b981',
   HC: '#f43f5e',
+}
+
+function getScaleStyle(idx: number, isSelected: boolean): React.CSSProperties {
+  if (idx < 3) {
+    // Agree side: Emerald / Mint green
+    const color = idx === 0 ? '#10b981' : idx === 1 ? '#2dd4bf' : '#34d399'
+    return isSelected
+      ? {
+          backgroundColor: color,
+          borderColor: color,
+          boxShadow: `0 0 22px ${color}66`,
+          color: '#042f2e',
+        }
+      : {
+          borderColor: `${color}88`,
+          color: `${color}cc`,
+        }
+  }
+  if (idx === 3) {
+    // Neutral: Silver / Slate
+    return isSelected
+      ? {
+          backgroundColor: '#cbd5e1',
+          borderColor: '#cbd5e1',
+          boxShadow: '0 0 18px rgba(203, 213, 225, 0.45)',
+          color: '#0f172a',
+        }
+      : {
+          borderColor: 'rgba(148, 163, 184, 0.55)',
+          color: 'rgba(203, 213, 225, 0.7)',
+        }
+  }
+  // Disagree side: Indigo / Violet
+  const color = idx === 4 ? '#a78bfa' : idx === 5 ? '#8b5cf6' : '#7c3aed'
+  return isSelected
+    ? {
+        backgroundColor: color,
+        borderColor: color,
+        boxShadow: `0 0 22px ${color}66`,
+        color: '#ffffff',
+      }
+    : {
+        borderColor: `${color}88`,
+        color: `${color}cc`,
+      }
 }
 
 export default function TestPage() {
@@ -77,7 +130,7 @@ export default function TestPage() {
         setTimeout(() => {
           setCurrentIndex((i) => Math.min(i + 1, total - 1))
           setAnimating(false)
-        }, 300)
+        }, 280)
       } else {
         navigate('/result')
       }
@@ -103,7 +156,7 @@ export default function TestPage() {
       setTimeout(() => {
         setCurrentIndex((i) => Math.max(0, i - 1))
         setAnimating(false)
-      }, 300)
+      }, 280)
     }
   }
 
@@ -122,117 +175,140 @@ export default function TestPage() {
 
   return (
     <div className="min-h-screen relative overflow-hidden flex flex-col">
-      {/* Background */}
-      <div className="fixed inset-0 bg-gradient-to-br from-gray-950 via-slate-900 to-gray-950" />
+      {/* Background with soft radial ambient glows */}
+      <div className="fixed inset-0 bg-gradient-to-br from-gray-950 via-slate-950 to-gray-950" />
+      <div
+        className="fixed inset-0 pointer-events-none opacity-45"
+        style={{
+          background:
+            'radial-gradient(circle at 25% 30%, rgba(16, 185, 129, 0.12) 0%, transparent 45%), radial-gradient(circle at 75% 70%, rgba(139, 92, 246, 0.16) 0%, transparent 48%)',
+        }}
+      />
 
-      <div className="relative z-10 flex flex-col flex-1 max-w-2xl mx-auto w-full px-4 py-6">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-6">
+      <div className="relative z-10 flex flex-col flex-1 max-w-3xl mx-auto w-full px-4 sm:px-6 py-5">
+        {/* Top Navigation Bar */}
+        <div className="flex items-center justify-between gap-2 mb-3">
           <button
             onClick={goBack}
             disabled={safeIndex === 0}
-            className="flex items-center gap-1 text-sm text-gray-400 hover:text-white disabled:opacity-30 transition-colors"
+            className="flex items-center gap-1 text-sm text-gray-400 hover:text-white disabled:opacity-30 transition-colors px-2 py-1 rounded-lg hover:bg-white/5"
           >
             <ChevronLeft className="w-4 h-4" />
             上一题
           </button>
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] px-2 py-0.5 rounded-full bg-white/8 text-gray-300 border border-white/10">
+
+          <div className="flex items-center gap-2.5">
+            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-white/[0.06] text-gray-300 border border-white/10">
               {mode === '64' ? '新版 64 型' : '经典 16 型'}
             </span>
-            <span className="text-sm text-gray-400 font-mono">
-              {safeIndex + 1} / {total}
+            <span className="text-sm text-gray-300 font-mono tabular-nums leading-none">
+              <strong className="text-white">{safeIndex + 1}</strong>
+              <span className="text-gray-500 mx-1">/</span>
+              <span className="text-gray-400">{total}</span>
             </span>
           </div>
+
           <button
             onClick={handleDebugFill}
             className="flex items-center gap-1 text-xs text-gray-500 hover:text-gray-300 transition-colors px-2 py-1 rounded-lg hover:bg-white/5"
             title="调试用：随机填写所有答案"
           >
-            <SkipForward className="w-3 h-3" />
+            <SkipForward className="w-3.5 h-3.5" />
             快速模拟
           </button>
         </div>
 
-        {/* Progress Bar */}
-        <div className="w-full h-1.5 bg-white/5 rounded-full mb-10 overflow-hidden">
+        {/* Slim Glowing Gradient Progress Bar */}
+        <div className="w-full h-1.5 bg-white/[0.06] rounded-full overflow-hidden">
           <div
-            className="h-full rounded-full transition-all duration-500 ease-out"
+            className="h-full rounded-full bg-gradient-to-r from-violet-500 to-cyan-400 transition-all duration-500 ease-out"
             style={{
-              width: `${progress * 100}%`,
-              background: `linear-gradient(90deg, ${currentColor}, ${currentColor}cc)`,
+              width: `${Math.max(progress * 100, 1.5)}%`,
+              boxShadow: '0 0 12px rgba(56, 189, 248, 0.55)',
             }}
           />
         </div>
 
-        {/* Question Area */}
-        <div className="flex-1 flex flex-col items-center justify-center">
-          {/* Dimension Tag */}
-          <div
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium mb-6"
-            style={{
-              backgroundColor: currentColor + '20',
-              color: currentColor,
-            }}
-          >
-            <Zap className="w-3 h-3" />
-            {DIMENSION_LABELS[question.dimension] || question.dimension}
+        {/* Centered Glassmorphism Question Card */}
+        <div className="min-h-[calc(100vh-110px)] flex flex-col justify-center py-6">
+          <div className="relative bg-white/[0.03] backdrop-blur-xl border border-white/[0.08] rounded-3xl p-6 sm:p-10 md:p-12 shadow-2xl overflow-hidden">
+            {/* Subtle radial glow behind card content */}
+            <div
+              className="absolute inset-0 pointer-events-none opacity-30 transition-all duration-500"
+              style={{
+                background: `radial-gradient(circle at 50% 15%, ${currentColor}38 0%, transparent 60%)`,
+              }}
+            />
+
+            <div className="relative z-10 flex flex-col items-center">
+              {/* Dimension Tag */}
+              <div
+                className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-medium mb-7 border"
+                style={{
+                  backgroundColor: `${currentColor}1c`,
+                  borderColor: `${currentColor}40`,
+                  color: currentColor,
+                }}
+              >
+                <Zap className="w-3 h-3" />
+                {DIMENSION_LABELS[question.dimension] || question.dimension}
+              </div>
+
+              {/* Question Text */}
+              <div
+                className={`w-full max-w-xl min-h-[5.5rem] flex items-center justify-center mb-10 sm:mb-12 transition-all duration-250 ${
+                  animating
+                    ? direction === 'next'
+                      ? 'opacity-0 -translate-x-6'
+                      : 'opacity-0 translate-x-6'
+                    : 'opacity-100 translate-x-0'
+                }`}
+              >
+                <h2 className="text-xl sm:text-2xl font-medium text-center text-white leading-relaxed text-balance">
+                  {question.text}
+                </h2>
+              </div>
+
+              {/* 7-Column CSS Grid: Circles + Strictly Aligned Labels */}
+              <div className="grid grid-cols-7 gap-y-3 gap-x-1 sm:gap-x-3 items-center justify-items-center w-full max-w-xl mx-auto">
+                {SCALE_VALUES.map((value, idx) => {
+                  const isSelected = answers[question.id] === value
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => handleAnswer(value)}
+                      className={`${SCALE_SIZES[idx]} rounded-full border-2 transition-all duration-200 hover:scale-110 active:scale-95 flex items-center justify-center bg-transparent cursor-pointer`}
+                      style={getScaleStyle(idx, isSelected)}
+                      title={SCALE_LABELS[idx]}
+                      aria-label={SCALE_LABELS[idx]}
+                    >
+                      <span className="text-xs sm:text-sm font-mono font-semibold select-none">
+                        {idx + 1}
+                      </span>
+                    </button>
+                  )
+                })}
+
+                <span className="col-start-1 text-center whitespace-nowrap text-[11px] sm:text-xs font-medium text-emerald-400/90 mt-1">
+                  非常同意
+                </span>
+                <span className="col-start-4 text-center whitespace-nowrap text-[11px] sm:text-xs font-medium text-slate-400 mt-1">
+                  中立
+                </span>
+                <span className="col-start-7 text-center whitespace-nowrap text-[11px] sm:text-xs font-medium text-violet-400/90 mt-1">
+                  非常不同意
+                </span>
+              </div>
+            </div>
           </div>
 
-          {/* Question Text */}
-          <div
-            className={`transition-all duration-300 ${
-              animating
-                ? direction === 'next'
-                  ? 'opacity-0 -translate-x-8'
-                  : 'opacity-0 translate-x-8'
-                : 'opacity-100 translate-x-0'
-            }`}
-          >
-            <h2 className="text-xl md:text-2xl font-medium text-center leading-relaxed mb-12 max-w-lg">
-              {question.text}
-            </h2>
-          </div>
-
-          {/* Likert Scale */}
-          <div className="flex items-center justify-center gap-3 md:gap-4 mb-8">
-            {SCALE_VALUES.map((value, idx) => {
-              const isSelected = answers[question.id] === value
-              return (
-                <button
-                  key={idx}
-                  onClick={() => handleAnswer(value)}
-                  className={`${SCALE_SIZES[idx]} rounded-full border-2 transition-all duration-200 hover:scale-110 active:scale-95 flex items-center justify-center ${
-                    isSelected
-                      ? 'border-transparent scale-110'
-                      : 'border-white/20 hover:border-white/40 bg-transparent'
-                  }`}
-                  style={
-                    isSelected
-                      ? {
-                          backgroundColor: currentColor,
-                          boxShadow: `0 0 20px ${currentColor}40`,
-                        }
-                      : undefined
-                  }
-                  title={SCALE_LABELS[idx]}
-                >
-                  <span className="text-xs font-mono opacity-50">{idx + 1}</span>
-                </button>
-              )
-            })}
-          </div>
-
-          {/* Scale Labels */}
-          <div className="flex justify-between w-full max-w-md text-xs text-gray-500">
-            <span>非常同意</span>
-            <span>中立</span>
-            <span>非常不同意</span>
+          {/* Footer hint */}
+          <div className="text-center mt-5 text-xs text-gray-500">
+            按键盘 <kbd className="px-1.5 py-0.5 rounded bg-white/8 text-gray-300 font-mono">1</kbd> –{' '}
+            <kbd className="px-1.5 py-0.5 rounded bg-white/8 text-gray-300 font-mono">7</kbd> 快速作答，自动切换下一题
           </div>
         </div>
-
-        {/* Footer hint */}
-        <div className="text-center py-4 text-xs text-gray-600">按键盘 1-7 快速作答</div>
       </div>
     </div>
   )
