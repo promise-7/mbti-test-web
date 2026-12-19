@@ -87,6 +87,79 @@ function getScoreBadgeClass(score: number): string {
   return 'bg-rose-500/20 text-rose-300 border-rose-500/35'
 }
 
+function getDimensionBarTheme(
+  key: DimensionResult['key'],
+  leftWins: boolean
+): { gradient: string; glow: string; badgeText: string; badgeBg: string; badgeBorder: string } {
+  switch (key) {
+    case 'EI':
+      return {
+        gradient: 'from-cyan-500 to-blue-400',
+        glow: '0 0 12px rgba(34, 211, 238, 0.35)',
+        badgeText: 'text-cyan-300',
+        badgeBg: 'bg-cyan-500/12',
+        badgeBorder: 'border-cyan-400/30',
+      }
+    case 'SN':
+      return {
+        gradient: 'from-amber-500 to-yellow-300',
+        glow: '0 0 12px rgba(251, 191, 36, 0.35)',
+        badgeText: 'text-amber-300',
+        badgeBg: 'bg-amber-500/12',
+        badgeBorder: 'border-amber-400/30',
+      }
+    case 'TF':
+      return {
+        gradient: 'from-emerald-500 to-teal-300',
+        glow: '0 0 12px rgba(16, 185, 129, 0.35)',
+        badgeText: 'text-emerald-300',
+        badgeBg: 'bg-emerald-500/12',
+        badgeBorder: 'border-emerald-400/30',
+      }
+    case 'JP':
+      return {
+        gradient: 'from-violet-500 to-fuchsia-400',
+        glow: '0 0 12px rgba(139, 92, 246, 0.35)',
+        badgeText: 'text-violet-300',
+        badgeBg: 'bg-violet-500/12',
+        badgeBorder: 'border-violet-400/30',
+      }
+    case 'AO':
+      return {
+        gradient: 'from-indigo-400 to-purple-400',
+        glow: '0 0 10px rgba(129, 140, 248, 0.35)',
+        badgeText: 'text-indigo-300',
+        badgeBg: 'bg-indigo-500/12',
+        badgeBorder: 'border-indigo-400/30',
+      }
+    case 'HC':
+      return leftWins
+        ? {
+            gradient: 'from-rose-400 to-amber-300',
+            glow: '0 0 10px rgba(251, 113, 133, 0.32)',
+            badgeText: 'text-rose-200',
+            badgeBg: 'bg-rose-400/12',
+            badgeBorder: 'border-rose-300/30',
+          }
+        : {
+            gradient: 'from-sky-400 to-indigo-400',
+            glow: '0 0 10px rgba(56, 189, 248, 0.32)',
+            badgeText: 'text-sky-200',
+            badgeBg: 'bg-sky-400/12',
+            badgeBorder: 'border-sky-300/30',
+          }
+    case 'AT':
+    default:
+      return {
+        gradient: 'from-slate-400 to-cyan-300',
+        glow: '0 0 10px rgba(148, 163, 184, 0.3)',
+        badgeText: 'text-slate-200',
+        badgeBg: 'bg-slate-400/12',
+        badgeBorder: 'border-slate-300/25',
+      }
+  }
+}
+
 export default function ResultPage() {
   const navigate = useNavigate()
   const [mode] = useState<'16' | '64'>(() => {
@@ -538,51 +611,49 @@ export default function ResultPage() {
           </div>
         </div>
 
-        {/* Dimension Percentage Bars (5 in 16-type, 7 in 64-type) */}
+        {/* 1. Dimension Percentage Bars (Core + Subtype) */}
         <div className="glass p-6 md:p-8">
           <div className="flex items-center gap-2 mb-6">
             <Activity className="w-5 h-5" style={{ color: campColor }} />
             <h2 className="text-xl font-bold">
-              {mode === '64' ? '七维人格倾向光谱（含 64 型子维度）' : '五维人格倾向光谱'}
+              {mode === '64' ? '人格维度倾向光谱（含 64 型子维度）' : '五维人格倾向光谱'}
             </h2>
           </div>
 
-          <div className="space-y-6">
+          <div className="space-y-5">
             {dimensions.map((d) => {
               const leftWins = d.leftPct >= d.rightPct
               const isSubtype = d.key === 'AO' || d.key === 'HC'
-              const barColor = d.key === 'AO' ? '#10b981' : d.key === 'HC' ? '#f43f5e' : campColor
+              const theme = getDimensionBarTheme(d.key, leftWins)
               return (
-                <div key={d.key} className="space-y-2">
-                  <div className="flex items-center justify-between text-sm">
+                <div
+                  key={d.key}
+                  className={isSubtype ? 'space-y-1.5 pt-2 border-t border-white/[0.06] first:border-t-0' : 'space-y-2'}
+                >
+                  <div className={`flex items-center justify-between ${isSubtype ? 'text-xs' : 'text-sm'}`}>
                     <div className="flex items-center gap-2">
                       <span className={leftWins ? 'font-bold text-white' : 'text-gray-400'}>
                         {d.leftCode} · {d.leftLabel}
                       </span>
-                      <span className="font-mono text-xs px-2 py-0.5 rounded bg-white/5 text-gray-300">
+                      <span className="font-mono text-xs px-2 py-0.5 rounded-md bg-white/[0.05] text-gray-300 tabular-nums">
                         {d.leftPct}%
                       </span>
                     </div>
 
                     <div className="flex items-center gap-1.5">
                       {isSubtype && (
-                        <span className="text-[11px] px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-                          64型子维
+                        <span className="bg-white/[0.06] text-slate-300 border border-white/10 text-[11px] px-2 py-0.5 rounded-full">
+                          64型子维度
                         </span>
                       )}
                       {d.isEdge && (
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                        <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/12 text-amber-300 border border-amber-400/25">
                           边缘摇摆
                         </span>
                       )}
                       {d.isStrong && (
                         <span
-                          className="text-xs px-2 py-0.5 rounded-full border"
-                          style={{
-                            backgroundColor: `${barColor}25`,
-                            color: barColor,
-                            borderColor: `${barColor}50`,
-                          }}
+                          className={`text-[11px] px-2 py-0.5 rounded-full border ${theme.badgeBg} ${theme.badgeText} ${theme.badgeBorder}`}
                         >
                           显著特质
                         </span>
@@ -590,7 +661,7 @@ export default function ResultPage() {
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs px-2 py-0.5 rounded bg-white/5 text-gray-300">
+                      <span className="font-mono text-xs px-2 py-0.5 rounded-md bg-white/[0.05] text-gray-300 tabular-nums">
                         {d.rightPct}%
                       </span>
                       <span className={!leftWins ? 'font-bold text-white' : 'text-gray-400'}>
@@ -599,19 +670,27 @@ export default function ResultPage() {
                     </div>
                   </div>
 
-                  <div className="h-3 w-full bg-white/8 rounded-full overflow-hidden flex">
+                  <div
+                    className={`w-full bg-white/[0.06] rounded-full overflow-hidden flex ${
+                      isSubtype ? 'h-2' : 'h-2.5'
+                    }`}
+                  >
                     <div
-                      className="h-full transition-all duration-700"
+                      className={`h-full transition-all duration-700 ${
+                        leftWins ? `bg-gradient-to-r ${theme.gradient} rounded-l-full` : 'bg-transparent'
+                      }`}
                       style={{
                         width: `${d.leftPct}%`,
-                        backgroundColor: leftWins ? barColor : 'rgba(255,255,255,0.18)',
+                        boxShadow: leftWins ? theme.glow : undefined,
                       }}
                     />
                     <div
-                      className="h-full transition-all duration-700"
+                      className={`h-full transition-all duration-700 ${
+                        !leftWins ? `bg-gradient-to-r ${theme.gradient} rounded-r-full` : 'bg-transparent'
+                      }`}
                       style={{
                         width: `${d.rightPct}%`,
-                        backgroundColor: !leftWins ? barColor : 'rgba(255,255,255,0.12)',
+                        boxShadow: !leftWins ? theme.glow : undefined,
                       }}
                     />
                   </div>
@@ -621,105 +700,7 @@ export default function ResultPage() {
           </div>
         </div>
 
-        {/* 64-Type Subtype Deep Dive Card */}
-        {mode === '64' && (
-          <div
-            className="glass p-6 md:p-8 space-y-6 border"
-            style={{ borderColor: `${comboReport.color}40` }}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-4">
-              <div className="flex items-center gap-2">
-                <Layers className="w-5 h-5" style={{ color: comboReport.color }} />
-                <h2 className="text-xl font-bold">子维度深度解读（A/O & H/C）</h2>
-              </div>
-              <span
-                className="text-xs font-semibold px-3 py-1 rounded-full border"
-                style={{
-                  backgroundColor: `${comboReport.color}20`,
-                  color: comboReport.color,
-                  borderColor: `${comboReport.color}45`,
-                }}
-              >
-                {comboReport.title}
-              </span>
-            </div>
-
-            <p className="text-sm md:text-base text-gray-300 leading-relaxed">{comboReport.summary}</p>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-bold" style={{ color: aoReport.color }}>
-                    {aoReport.code} · {aoReport.name}
-                  </span>
-                  <span className="text-xs text-gray-400">{aoReport.tagline}</span>
-                </div>
-                <p className="text-xs md:text-sm text-gray-300 leading-relaxed">{aoReport.description}</p>
-                <p className="text-xs text-gray-400 pt-1 border-t border-white/8">💡 {aoReport.tip}</p>
-              </div>
-
-              <div className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-bold" style={{ color: hcReport.color }}>
-                    {hcReport.code} · {hcReport.name}
-                  </span>
-                  <span className="text-xs text-gray-400">{hcReport.tagline}</span>
-                </div>
-                <p className="text-xs md:text-sm text-gray-300 leading-relaxed">{hcReport.description}</p>
-                <p className="text-xs text-gray-400 pt-1 border-t border-white/8">💡 {hcReport.tip}</p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs md:text-sm text-gray-300">
-              <div className="p-4 rounded-xl bg-white/[0.03] border border-white/8">
-                <div className="font-semibold text-white mb-1.5">职场风格微调</div>
-                <p className="leading-relaxed">{comboReport.workStyle}</p>
-              </div>
-              <div className="p-4 rounded-xl bg-white/[0.03] border border-white/8">
-                <div className="font-semibold text-white mb-1.5">情绪内耗与社交建议</div>
-                <p className="leading-relaxed">{comboReport.advice}</p>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Jung 8 Cognitive Functions */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="glass p-6 md:p-8 flex flex-col">
-            <div className="flex items-center gap-2 mb-2">
-              <Brain className="w-5 h-5" style={{ color: campColor }} />
-              <h2 className="text-xl font-bold">荣格八维认知雷达图</h2>
-            </div>
-            <p className="text-xs text-gray-400 mb-4">基于四维得分与认知功能栈模型推算</p>
-            <div className="flex-1 min-h-[300px]">
-              <ReactECharts option={radarOption} style={{ height: '320px', width: '100%' }} />
-            </div>
-          </div>
-
-          <div className="glass p-6 md:p-8">
-            <h3 className="text-lg font-bold mb-4">核心认知功能栈解析</h3>
-            <div className="space-y-4">
-              {personality.cognitiveStack.map((fn, idx) => {
-                const info = FUNCTION_DESC[fn]
-                const score = jungFunctions[fn]
-                return (
-                  <div key={fn} className="p-4 rounded-xl bg-white/5 border border-white/8">
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs font-medium" style={{ color: campColor }}>
-                        {STACK_ROLES[idx]}
-                      </span>
-                      <span className="text-xs font-mono text-gray-400">能量 {score}</span>
-                    </div>
-                    <div className="font-semibold text-white mb-1">{info?.name ?? fn}</div>
-                    <p className="text-xs text-gray-400 leading-relaxed">{info?.desc}</p>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        </div>
-
-        {/* Deep Personality Report (100% Local & Instant) */}
+        {/* 2. Deep Personality Report (Main Report Front-and-Center!) */}
         <div className="glass p-6 md:p-8 space-y-8">
           <div className="flex items-center gap-2 border-b border-white/10 pb-4">
             <Sparkles className="w-5 h-5" style={{ color: campColor }} />
@@ -816,6 +797,104 @@ export default function ResultPage() {
                 <strong className="text-white">理想搭档 / 伴侣：</strong>
                 {report.relationships.idealPartner}
               </p>
+            </div>
+          </div>
+        </div>
+
+        {/* 3. 64-Type Subtype Deep Dive Card */}
+        {mode === '64' && (
+          <div
+            className="glass p-6 md:p-8 space-y-6 border"
+            style={{ borderColor: `${comboReport.color}40` }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-4">
+              <div className="flex items-center gap-2">
+                <Layers className="w-5 h-5" style={{ color: comboReport.color }} />
+                <h2 className="text-xl font-bold">子维度深度解读（A/O & H/C）</h2>
+              </div>
+              <span
+                className="text-xs font-semibold px-3 py-1 rounded-full border"
+                style={{
+                  backgroundColor: `${comboReport.color}20`,
+                  color: comboReport.color,
+                  borderColor: `${comboReport.color}45`,
+                }}
+              >
+                {comboReport.title}
+              </span>
+            </div>
+
+            <p className="text-sm md:text-base text-gray-300 leading-relaxed">{comboReport.summary}</p>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-bold" style={{ color: aoReport.color }}>
+                    {aoReport.code} · {aoReport.name}
+                  </span>
+                  <span className="text-xs text-gray-400">{aoReport.tagline}</span>
+                </div>
+                <p className="text-xs md:text-sm text-gray-300 leading-relaxed">{aoReport.description}</p>
+                <p className="text-xs text-gray-400 pt-1 border-t border-white/8">💡 {aoReport.tip}</p>
+              </div>
+
+              <div className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-bold" style={{ color: hcReport.color }}>
+                    {hcReport.code} · {hcReport.name}
+                  </span>
+                  <span className="text-xs text-gray-400">{hcReport.tagline}</span>
+                </div>
+                <p className="text-xs md:text-sm text-gray-300 leading-relaxed">{hcReport.description}</p>
+                <p className="text-xs text-gray-400 pt-1 border-t border-white/8">💡 {hcReport.tip}</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs md:text-sm text-gray-300">
+              <div className="p-4 rounded-xl bg-white/[0.03] border border-white/8">
+                <div className="font-semibold text-white mb-1.5">职场风格微调</div>
+                <p className="leading-relaxed">{comboReport.workStyle}</p>
+              </div>
+              <div className="p-4 rounded-xl bg-white/[0.03] border border-white/8">
+                <div className="font-semibold text-white mb-1.5">情绪内耗与社交建议</div>
+                <p className="leading-relaxed">{comboReport.advice}</p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 4. Jung 8 Cognitive Functions */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="glass p-6 md:p-8 flex flex-col">
+            <div className="flex items-center gap-2 mb-2">
+              <Brain className="w-5 h-5" style={{ color: campColor }} />
+              <h2 className="text-xl font-bold">荣格八维认知雷达图</h2>
+            </div>
+            <p className="text-xs text-gray-400 mb-4">基于四维得分与认知功能栈模型推算</p>
+            <div className="flex-1 min-h-[300px]">
+              <ReactECharts option={radarOption} style={{ height: '320px', width: '100%' }} />
+            </div>
+          </div>
+
+          <div className="glass p-6 md:p-8">
+            <h3 className="text-lg font-bold mb-4">核心认知功能栈解析</h3>
+            <div className="space-y-4">
+              {personality.cognitiveStack.map((fn, idx) => {
+                const info = FUNCTION_DESC[fn]
+                const score = jungFunctions[fn]
+                return (
+                  <div key={fn} className="p-4 rounded-xl bg-white/5 border border-white/8">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs font-medium" style={{ color: campColor }}>
+                        {STACK_ROLES[idx]}
+                      </span>
+                      <span className="text-xs font-mono text-gray-400">能量 {score}</span>
+                    </div>
+                    <div className="font-semibold text-white mb-1">{info?.name ?? fn}</div>
+                    <p className="text-xs text-gray-400 leading-relaxed">{info?.desc}</p>
+                  </div>
+                )
+              })}
             </div>
           </div>
         </div>
